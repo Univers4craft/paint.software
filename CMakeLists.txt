@@ -151,6 +151,7 @@ set(MAIN_SOURCES
 
 set(RESOURCES
     src/resources/resources.qrc
+    translations/translations.qrc
 )
 
 set(ALL_SOURCES

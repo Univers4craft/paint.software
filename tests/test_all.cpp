@@ -1744,14 +1744,27 @@ int main(int argc, char **argv) {
     // ---------- I18N ----------
     SECTION("Internationalisation");
     {
-        I18n::setLanguage(I18n::Lang::French);
+        I18n::setLanguage("fr");
         CHECK(I18n::t("&Fichier") == "&Fichier", "French returns source string");
-        I18n::setLanguage(I18n::Lang::English);
+        CHECK(I18n::t("Annuler|bouton") == "Annuler", "French strips the context suffix");
+        I18n::setLanguage("en");
         CHECK(I18n::t("&Fichier") == "&File", "English translates File menu");
         CHECK(I18n::t("Pinceau") == "Paintbrush", "English translates Paintbrush");
         CHECK(I18n::t("Sombre") == "Dark", "English translates Dark");
+        CHECK(I18n::t("Annuler|bouton") == "Cancel", "English uses the context key");
         CHECK(I18n::t("ZZ-unknown-ZZ") == "ZZ-unknown-ZZ", "Unknown string passes through");
-        I18n::setLanguage(I18n::Lang::French);
+        I18n::setLanguage("pt-BR");
+        CHECK(I18n::language() == "pt-BR", "Brazilian Portuguese is available");
+        CHECK(I18n::t("&Fichier") == "&Arquivo", "Brazilian Portuguese translates File menu");
+        CHECK(I18n::t("Pinceau") == "Pincel", "Brazilian Portuguese translates Paintbrush");
+        CHECK(I18n::t("ZZ-unknown-ZZ") == "ZZ-unknown-ZZ", "Unknown string passes through (pt-BR)");
+        bool listed = false;
+        for (const auto &l : I18n::availableLanguages()) listed |= (l.code == "pt-BR");
+        CHECK(listed && I18n::availableLanguages().first().code == "fr",
+              "Language list starts with French and includes pt-BR");
+        I18n::setLanguage("xx-nope");
+        CHECK(I18n::language() == "en", "Unknown language falls back to English");
+        I18n::setLanguage("fr");
     }
 
     // ---------- THEME ----------
@@ -2485,7 +2498,7 @@ int main(int argc, char **argv) {
         // T = Teinte (hue). Left untranslated they read as wrong channels in
         // English, which is what issue #8 was still reporting after the RGB/HSV
         // headers themselves had been fixed.
-        auto labelsFor = [](I18n::Lang lang) {
+        auto labelsFor = [](const QString &lang) {
             I18n::setLanguage(lang);
             Document doc(64, 64);
             ColorsPanel panel;
@@ -2498,14 +2511,14 @@ int main(int argc, char **argv) {
             return out;
         };
 
-        const QStringList en = labelsFor(I18n::Lang::English);
+        const QStringList en = labelsFor("en");
         CHECK(en.contains("G:"), "English shows G: for green (not V: for Vert)");
         CHECK(en.contains("H:"), "English shows H: for hue (not T: for Teinte)");
         CHECK(!en.contains("T:"), "no French T: left in the English sliders");
 
-        const QStringList fr = labelsFor(I18n::Lang::French);
+        const QStringList fr = labelsFor("fr");
         CHECK(fr.contains("V:") && fr.contains("T:"), "French keeps V: (Vert) and T: (Teinte)");
-        I18n::setLanguage(I18n::Lang::English);
+        I18n::setLanguage("en");
         printf("    (en: %s | fr: %s)\n", qPrintable(en.join(' ')), qPrintable(fr.join(' ')));
     }
 
@@ -2522,7 +2535,7 @@ int main(int argc, char **argv) {
             "&Calques", "A&justements", "&Effets", "&Options",
         };
 
-        auto collisionFor = [&sourceTitles](I18n::Lang lang) {
+        auto collisionFor = [&sourceTitles](const QString &lang) {
             I18n::setLanguage(lang);
             QHash<QChar, QString> taken;
             QString clash;
@@ -2540,13 +2553,12 @@ int main(int argc, char **argv) {
             return clash;
         };
 
-        const QString frClash = collisionFor(I18n::Lang::French);
-        const QString enClash = collisionFor(I18n::Lang::English);
-        CHECK(frClash.isEmpty(), "no duplicate menu accelerators in French");
-        CHECK(enClash.isEmpty(), "no duplicate menu accelerators in English");
-        if (!frClash.isEmpty()) printf("    (fr: %s)\n", qPrintable(frClash));
-        if (!enClash.isEmpty()) printf("    (en: %s)\n", qPrintable(enClash));
-        I18n::setLanguage(I18n::Lang::English);
+        for (const auto &lang : I18n::availableLanguages()) {
+            const QString clash = collisionFor(lang.code);
+            CHECK(clash.isEmpty(), qPrintable("no duplicate menu accelerators in " + lang.code));
+            if (!clash.isEmpty()) printf("    (%s: %s)\n", qPrintable(lang.code), qPrintable(clash));
+        }
+        I18n::setLanguage("en");
     }
 
     // ---------- PIXEL COORDINATE CONVERSION ----------

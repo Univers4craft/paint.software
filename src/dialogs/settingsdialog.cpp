@@ -75,13 +75,14 @@ QWidget *SettingsDialog::buildUserInterfacePage() {
     });
     form->addRow(TR("Thème :"), m_schemeCombo);
 
-    // Language: French / English, applied immediately.
+    // Language: every available translation, each shown under its own name so
+    // it can be found whatever the current UI language. Applied immediately.
     m_languageCombo = new QComboBox;
-    m_languageCombo->addItem(TR("Français"), int(I18n::Lang::French));
-    m_languageCombo->addItem(TR("Anglais"),  int(I18n::Lang::English));
-    m_languageCombo->setCurrentIndex(int(I18n::language()));
+    for (const I18n::LanguageInfo &lang : I18n::availableLanguages())
+        m_languageCombo->addItem(lang.name, lang.code);
+    m_languageCombo->setCurrentIndex(qMax(0, m_languageCombo->findData(I18n::language())));
     connect(m_languageCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int i) {
-        I18n::setLanguage(static_cast<I18n::Lang>(m_languageCombo->itemData(i).toInt()));
+        I18n::setLanguage(m_languageCombo->itemData(i).toString());
         I18n::saveToSettings();
         I18n::applyQtTranslations();
         emit languageChanged();

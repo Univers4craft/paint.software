@@ -38,6 +38,8 @@ Because this is a public repository, the safe open-source model is already in pl
 - Remember layer images are stored **premultiplied ARGB32** — un-premultiply before raw pixel math.
 - Describe *what* and *why* in the PR description.
 
+Want to translate the interface? See [`translations/README.md`](translations/README.md): one JSON file per language, no C++ needed.
+
 Found a bug or have an idea? Open an **Issue** first if you want to discuss before coding.
 
 ---
@@ -80,5 +82,7 @@ Comme le dépôt est public, le modèle open source sécurisé est déjà en pla
 - Les images de calque sont stockées en **ARGB32 prémultiplié** — dé-prémultipliez avant les
   calculs bruts sur les pixels.
 - Expliquez *quoi* et *pourquoi* dans la description de la PR.
+
+Envie de traduire l'interface ? Voir [`translations/README.md`](translations/README.md) : un fichier JSON par langue, sans C++.
 
 Un bug ou une idée ? Ouvrez d'abord une **Issue** si vous souhaitez en discuter avant de coder.

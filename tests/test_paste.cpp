@@ -676,7 +676,7 @@ static void pasteDialogStyles() {
             QApplication::setStyle(QStyleFactory::create(key));
             Theme::setScheme(scheme);
             qApp->setStyleSheet(Theme::styleSheet());
-            for (I18n::Lang lang : {I18n::Lang::English,I18n::Lang::French}) {
+            for (const QString lang : {QStringLiteral("en"), QStringLiteral("fr")}) {
                 I18n::setLanguage(lang);
                 PasteDialog dialog(fixture(840,630));
                 dialog.show();
@@ -685,11 +685,11 @@ static void pasteDialogStyles() {
                 const auto rows = dialog.findChildren<QPushButton *>();
                 CHECK(rows.size() == 3);
                 if (rows.size() != 3) continue;
-                CHECK(rows[0]->text() == (lang == I18n::Lang::English ? "Expand canvas" : "Agrandir le canevas"));
-                CHECK(rows[1]->text() == (lang == I18n::Lang::English ? "Keep canvas size" : "Conserver la taille du canevas"));
-                CHECK(rows[2]->text() == (lang == I18n::Lang::English ? "Cancel" : "Annuler"));
+                CHECK(rows[0]->text() == (lang == "en" ? "Expand canvas" : "Agrandir le canevas"));
+                CHECK(rows[1]->text() == (lang == "en" ? "Keep canvas size" : "Conserver la taille du canevas"));
+                CHECK(rows[2]->text() == (lang == "en" ? "Cancel" : "Annuler"));
                 CHECK(rows[0]->isDefault() && rows[0]->hasFocus());
-                const QStringList descriptions = lang == I18n::Lang::English
+                const QStringList descriptions = lang == "en"
                     ? QStringList{"Automatically expands the canvas to fit the image being pasted.",
                         "Does not expand the canvas. You will have to move the pasted image around to make sure that the part you want is within the canvas boundaries.",
                         "Cancels the paste action."}
@@ -755,7 +755,7 @@ static void pasteDialogStyles() {
     qApp->setPalette(originalPalette);
     Theme::setScheme(originalScheme);
     qApp->setStyleSheet(originalSheet);
-    I18n::setLanguage(I18n::Lang::English);
+    I18n::setLanguage("en");
 }
 
 int main(int argc, char **argv) {
@@ -771,7 +771,7 @@ int main(int argc, char **argv) {
     }
     QApplication app(argc, argv);
     QSettings("PaintDali", "PaintDali").setValue("ui/language", "en");
-    I18n::setLanguage(I18n::Lang::English);
+    I18n::setLanguage("en");
     pasteDialogStyles();
     utilityPanelPreferences();
     paths();

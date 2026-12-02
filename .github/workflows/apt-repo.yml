@@ -20,7 +20,11 @@ concurrency:
 
 jobs:
   build-and-publish:
-    runs-on: ubuntu-latest
+    # Pinned to Ubuntu 24.04 (Qt 6.4), not ubuntu-latest: cpack derives the Qt
+    # version the .deb depends on from the builder's Qt, so building on a newer
+    # Ubuntu made the package require Qt >= 6.10 and refuse to install on
+    # Linux Mint 22, Ubuntu 24.04 and Debian 13 / LMDE 7 (issue #36).
+    runs-on: ubuntu-24.04
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

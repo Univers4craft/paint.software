@@ -58,7 +58,11 @@ jobs:
         run: |
           MM=$(grep -oP 'project\(PaintDali VERSION \K[0-9]+\.[0-9]+' CMakeLists.txt)
           TAG="v${MM}.$(git rev-list --count HEAD)"
-          for i in $(seq 1 30); do
+          # apt-repo.yml compiles the app before it creates the release, which can
+          # take longer than this build. Wait up to 30 minutes: the old 5-minute
+          # wait gave up just before v1.1.112 appeared, so that release shipped
+          # without its AppImage and Flatpak (issue #36).
+          for i in $(seq 1 180); do
             if gh release view "$TAG" >/dev/null 2>&1; then
               gh release upload "$TAG" paint.software.flatpak --clobber
               echo "Uploaded paint.software.flatpak to $TAG"

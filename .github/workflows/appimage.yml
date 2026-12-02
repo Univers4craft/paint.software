@@ -82,7 +82,11 @@ jobs:
           FILE=$(ls paint.software-*-x86_64.AppImage | head -1)
           TAG="v${VER}"
           # apt-repo.yml creates the release; give it a moment, then attach.
-          for i in $(seq 1 30); do
+          # apt-repo.yml compiles the app before it creates the release, which can
+          # take longer than this build. Wait up to 30 minutes: the old 5-minute
+          # wait gave up just before v1.1.112 appeared, so that release shipped
+          # without its AppImage and Flatpak (issue #36).
+          for i in $(seq 1 180); do
             if gh release view "$TAG" >/dev/null 2>&1; then
               gh release upload "$TAG" "$FILE" --clobber
               echo "Uploaded $FILE to $TAG"

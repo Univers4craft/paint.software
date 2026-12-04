@@ -2,5 +2,6 @@
     <qresource prefix="/translations">
         <file>en.json</file>
         <file>pt-BR.json</file>
+        <file>it.json</file>
     </qresource>
 </RCC>

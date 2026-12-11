@@ -104,6 +104,18 @@ int NewDocumentDialog::imageWidth() const { return m_widthSpin->value(); }
 int NewDocumentDialog::imageHeight() const { return m_heightSpin->value(); }
 int NewDocumentDialog::resolution() const { return m_resolutionSpin->value(); }
 
+void NewDocumentDialog::setImageSize(const QSize &size) {
+    if (size.isEmpty()) return;
+    m_updating = true;
+    m_widthSpin->setValue(size.width());
+    m_heightSpin->setValue(size.height());
+    const int w = m_widthSpin->value(), h = m_heightSpin->value();   // clamped to the spin ranges
+    m_ratio = double(w) / h;
+    m_sizeInfoLabel->setText(QString("%1 \u00d7 %2 pixels").arg(w).arg(h));
+    m_presetCombo->setCurrentIndex(0);
+    m_updating = false;
+}
+
 void NewDocumentDialog::onPresetChanged(int index) {
     const int presets[][2] = {{0,0},{640,480},{800,600},{1024,768},{1280,720},{1920,1080},{2560,1440},{3840,2160}};
     if (index > 0 && index < 8) {

@@ -142,6 +142,14 @@ Contributions are open to **everyone**. The workflow keeps the project safe whil
 You do **not** need write access to contribute — forks + pull requests are all it takes.
 See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
 
+#### Contributors
+Thanks to everyone who has contributed to paint.software:
+
+- [@nexus4880](https://github.com/nexus4880): large-canvas brush performance, zoom render cache, clone stamp crosshair, pasting image files
+- [@TexNash](https://github.com/TexNash): live canvas previews for adjustments
+- [@giallorosso84](https://github.com/giallorosso84): Italian translation
+- [@NoHating3990](https://github.com/NoHating3990): File → New uses the clipboard image's size
+
 ### 📄 License
 Released under the [MIT License](LICENSE) — free to use, modify and redistribute.
 
@@ -279,6 +287,14 @@ chacun participer :
 
 Aucun accès en écriture n'est nécessaire pour contribuer — un fork + une pull request suffisent.
 Voir [CONTRIBUTING.md](CONTRIBUTING.md) pour les détails.
+
+#### Contributeurs
+Merci à toutes les personnes qui ont contribué à paint.software :
+
+- [@nexus4880](https://github.com/nexus4880) : performances du pinceau sur grande toile, cache de rendu au zoom, réticule du tampon de duplication, collage de fichiers image
+- [@TexNash](https://github.com/TexNash) : aperçu en direct des réglages sur la toile
+- [@giallorosso84](https://github.com/giallorosso84) : traduction italienne
+- [@NoHating3990](https://github.com/NoHating3990) : Fichier → Nouveau reprend la taille de l'image copiée
 
 ### 📄 Licence
 Distribué sous [licence MIT](LICENSE) — libre d'utilisation, de modification et de redistribution.

@@ -19,6 +19,7 @@
 #include <QAccessible>
 #include <QCheckBox>
 #include <QDockWidget>
+#include <QSpinBox>
 #include "dialogs/pastedialog.h"
 #include "dialogs/settingsdialog.h"
 #include "theme.h"
@@ -758,6 +759,42 @@ static void pasteDialogStyles() {
     I18n::setLanguage("en");
 }
 
+// File > New defaults to the clipboard image's size (Paint.NET behaviour), so
+// New + OK yields a canvas that fits a later paste; without one it stays 800x600.
+static void newDocumentUsesClipboardSize() {
+    const auto run = [](const QSize &expected) {
+        MainWindow w;
+        const int before = w.findChildren<Document *>().size();
+        bool seen = false;
+        QTimer timer;
+        timer.setSingleShot(true);
+        QObject::connect(&timer, &QTimer::timeout, [&] {
+            auto *dlg = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            CHECK(dlg != nullptr);
+            if (!dlg) return;
+            seen = true;
+            const auto spins = dlg->findChildren<QSpinBox *>();
+            CHECK(spins.size() >= 2);
+            if (spins.size() >= 2) {
+                CHECK(spins[0]->value() == expected.width());
+                CHECK(spins[1]->value() == expected.height());
+            }
+            dlg->accept();
+        });
+        timer.start(30);
+        invoke(w, "newDocument");
+        timer.stop();
+        CHECK(seen);
+        auto *doc = w.findChild<CanvasWidget *>()->document();
+        CHECK(w.findChildren<Document *>().size() == before + 1);
+        CHECK(doc->size() == expected);
+    };
+    QApplication::clipboard()->setImage(fixture(123, 45));
+    run(QSize(123, 45));
+    QApplication::clipboard()->clear();
+    run(QSize(800, 600));
+}
+
 int main(int argc, char **argv) {
     // Real MainWindow integration must never read/write a developer's UI state
     // or autosave recovery files, including when this executable is run alone.
@@ -788,6 +825,7 @@ int main(int argc, char **argv) {
     clipboardVariants();
     typingTextPaste();
     pendingToolPaste();
+    newDocumentUsesClipboardSize();
     std::cout << checks << " paste checks, " << failures << " failures\n";
     return failures ? 1 : 0;
 }

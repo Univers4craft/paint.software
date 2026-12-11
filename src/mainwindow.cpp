@@ -1780,8 +1780,14 @@ bool MainWindow::maybeSave() {
     return maybeSaveDocument(m_document);
 }
 
+static QImage clipboardImage();
+
 void MainWindow::newDocument() {
     NewDocumentDialog dlg(this);
+    // Like Paint.NET: if an image is on the clipboard, default to its size so
+    // File > New followed by OK gives a canvas that fits a paste exactly.
+    const QImage clip = clipboardImage();
+    if (!clip.isNull()) dlg.setImageSize(clip.size());
     if (dlg.exec() == QDialog::Accepted) {
         auto *newDoc = new Document(dlg.imageWidth(), dlg.imageHeight(), this);
         newDoc->activeLayer()->clear(dlg.backgroundColor());

@@ -14,6 +14,8 @@ public:
     int imageWidth() const;
     int imageHeight() const;
     int resolution() const;
+    // Pre-fill the width/height (Paint.NET defaults New to the clipboard image size).
+    void setImageSize(const QSize &size);
     QColor backgroundColor() const { return m_bgColor; }
 private slots:
     void onPresetChanged(int index);

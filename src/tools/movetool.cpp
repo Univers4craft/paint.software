@@ -33,6 +33,7 @@ void MoveTool::mousePressEvent(const QPointF &canvasPos, QMouseEvent *event, Can
 
         m_originalRect = doc->selection().boundingRect();
         m_originalMask = doc->selection().mask().copy();
+        m_originalSelection = doc->selection();
         m_rotCenter = QRectF(m_originalRect).center();
 
         // A handle rescales the lifted pixels; the corridor just outside the box (or
@@ -156,7 +157,7 @@ void MoveTool::mouseReleaseEvent(const QPointF &, QMouseEvent *, CanvasWidget &c
             layer->setImage(result);
             SelHandles::setRotatedMask(doc->selection(), m_originalMask, m_rotCenter, m_angle, true);
             doc->pushImageEdit(doc->activeLayerIndex(), m_originalImage,
-                               m_copyMode ? "Rotate Copy" : "Rotate Selection");
+                               m_copyMode ? "Rotate Copy" : "Rotate Selection", m_originalSelection);
             emit doc->selectionChanged();
             emit doc->documentChanged();
         } else {
@@ -184,7 +185,8 @@ void MoveTool::mouseReleaseEvent(const QPointF &, QMouseEvent *, CanvasWidget &c
             }
             layer->setImage(result);
             SelHandles::setScaledMask(doc->selection(), m_originalMask, m_originalRect, m_previewRect, true);
-            doc->pushImageEdit(doc->activeLayerIndex(), m_originalImage, "Resize Selected Pixels");
+            doc->pushImageEdit(doc->activeLayerIndex(), m_originalImage, "Resize Selected Pixels",
+                               m_originalSelection);
             emit doc->selectionChanged();
             emit doc->documentChanged();
         } else {
@@ -200,7 +202,8 @@ void MoveTool::mouseReleaseEvent(const QPointF &, QMouseEvent *, CanvasWidget &c
         const bool moved = !m_lastDelta.isNull();
         // The layer already holds hole + floating@delta from the last move.
         if (moved)
-            doc->pushImageEdit(doc->activeLayerIndex(), m_originalImage, "Move Selection");
+            doc->pushImageEdit(doc->activeLayerIndex(), m_originalImage, "Move Selection",
+                               m_originalSelection);
         m_floating = QImage();
         m_hole = QImage();
         m_originalImage = QImage();

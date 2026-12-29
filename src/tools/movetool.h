@@ -1,6 +1,7 @@
 #pragma once
 #include "tool.h"
 #include "selectionhandles.h"
+#include "core/selection.h"
 #include <QImage>
 #include <QRect>
 
@@ -37,6 +38,7 @@ private:
     QRect m_previewRect;      // bounds being dragged to
     QImage m_floatingCrop;    // the lifted pixels, cropped to m_originalRect
     QImage m_originalMask;    // selection mask at press, rescaled/rotated alongside
+    Selection m_originalSelection;   // whole selection at press, restored by undo (#44)
 
     // Dragging just outside the box (or with the right button) rotates the lifted
     // pixels and the marquee about the box centre (Paint.NET). Shift snaps to 15°.

@@ -2022,22 +2022,47 @@ void MainWindow::cut() {
     deleteSelectionContents();
 }
 
+// Like Paint.NET, a copied selection is cropped to its bounding box, so
+// "Paste into New Image" gives an image the size of the selection (issue #43).
+// The box's position is remembered so that pasting back into a document puts
+// the pixels where they were copied from, as before.
+void MainWindow::setCopiedImage(const QImage &image, const QPoint &origin) {
+    m_copiedImage = image.convertToFormat(QImage::Format_ARGB32);
+    m_copiedOrigin = origin;
+    QApplication::clipboard()->setImage(image);
+}
+
+QPoint MainWindow::copiedOrigin(const QImage &clipboard) const {
+    if (m_copiedImage.isNull() || clipboard.size() != m_copiedImage.size()) return {};
+    return clipboard.convertToFormat(QImage::Format_ARGB32) == m_copiedImage ? m_copiedOrigin : QPoint();
+}
+
 void MainWindow::copy() {
-    if (!m_document->activeLayer()) return;
-    QImage img = m_document->activeLayer()->image();
-    if (m_document->selection().hasSelection()) {
-        img = m_document->selection().getMaskedImage(img, m_document->activeLayer()->offset());
+    auto *layer = m_document->activeLayer();
+    if (!layer) return;
+    const Selection &selection = m_document->selection();
+    if (!selection.hasSelection()) {
+        setCopiedImage(layer->image(), layer->offset());
+        return;
     }
-    QApplication::clipboard()->setImage(img);
+    const QImage masked = selection.getMaskedImage(layer->image(), layer->offset());
+    const QRect box = selection.boundingRect().translated(-layer->offset()).intersected(masked.rect());
+    if (box.isEmpty()) return;
+    setCopiedImage(masked.copy(box), box.topLeft() + layer->offset());
 }
 
 void MainWindow::copyMerged() {
     if (!m_document) return;
     // Copy the flattened (all visible layers) image, cropped to the selection.
     QImage img = m_document->flatten();
-    if (m_document->selection().hasSelection())
-        img = m_document->selection().getMaskedImage(img);
-    QApplication::clipboard()->setImage(img);
+    const Selection &selection = m_document->selection();
+    if (!selection.hasSelection()) {
+        setCopiedImage(img, QPoint());
+        return;
+    }
+    const QRect box = selection.boundingRect().intersected(img.rect());
+    if (box.isEmpty()) return;
+    setCopiedImage(selection.getMaskedImage(img).copy(box), box.topLeft());
 }
 
 // Clipboard image data wins over file references. Only absolute local files are
@@ -2095,7 +2120,7 @@ void MainWindow::paste() {
     // Finish any pending Line/Shape edit on its original layer, not the newly
     // pasted layer. This must remain after the dialog's cancellation boundary.
     selectTool(ToolType::Move);
-    m_document->pasteImage(img, TR("Calque collé"), expand);
+    m_document->pasteImage(img, TR("Calque collé"), expand, copiedOrigin(img));
     m_canvas->updateCanvas();
 }
 

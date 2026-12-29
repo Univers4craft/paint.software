@@ -144,6 +144,7 @@ set(MAIN_SOURCES
     src/main.cpp
     src/mainwindow.cpp
     src/toolicons.cpp
+    src/menuicons.cpp
     src/i18n.cpp
     src/theme.cpp
     src/dockdropoverlay.cpp
@@ -197,6 +198,7 @@ set(NONMAIN_SOURCES
     ${DIALOGS_SOURCES}
     ${PLUGINS_SOURCES}
     src/toolicons.cpp
+    src/menuicons.cpp
     src/i18n.cpp
     src/theme.cpp
     ${RESOURCES}

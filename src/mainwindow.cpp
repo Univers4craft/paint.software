@@ -1,6 +1,7 @@
 #include "mainwindow.h"
 #include "dialogs/pastedialog.h"
 #include "toolicons.h"
+#include "menuicons.h"
 #include "i18n.h"
 #include "theme.h"
 #include "core/document.h"
@@ -411,53 +412,58 @@ void MainWindow::createTools() {
 }
 
 void MainWindow::createMenus() {
+    using MenuIcons::assign;
+    using Icon = MenuIcons::Id;
+
     auto setShortcuts = [](QAction *action, std::initializer_list<QKeySequence> shortcuts) {
         action->setShortcuts(QList<QKeySequence>(shortcuts));
     };
 
     // Menu Fichier
     auto *fileMenu = menuBar()->addMenu(TR("&Fichier"));
-    fileMenu->addAction(TR("&Nouveau..."), QKeySequence::New, this, &MainWindow::newDocument);
-    fileMenu->addAction(TR("&Ouvrir..."), QKeySequence::Open, this, &MainWindow::openDocument);
+    assign(fileMenu->addAction(TR("&Nouveau..."), QKeySequence::New, this, &MainWindow::newDocument), Icon::New);
+    assign(fileMenu->addAction(TR("&Ouvrir..."), QKeySequence::Open, this, &MainWindow::openDocument), Icon::Open);
     m_recentFilesMenu = fileMenu->addMenu(TR("Fichiers &récents"));
+    assign(m_recentFilesMenu->menuAction(), Icon::Recent);
     m_recentFiles = QSettings().value("recentFiles").toStringList();
     updateRecentFilesMenu();
     fileMenu->addSeparator();
-    fileMenu->addAction(TR("&Enregistrer"), QKeySequence::Save, this, &MainWindow::saveDocument);
-    fileMenu->addAction(TR("Enregistrer &sous..."), QKeySequence("Ctrl+Shift+S"), this, &MainWindow::saveDocumentAs);
+    assign(fileMenu->addAction(TR("&Enregistrer"), QKeySequence::Save, this, &MainWindow::saveDocument), Icon::Save);
+    assign(fileMenu->addAction(TR("Enregistrer &sous..."), QKeySequence("Ctrl+Shift+S"), this, &MainWindow::saveDocumentAs), Icon::SaveAs);
     fileMenu->addSeparator();
-    fileMenu->addAction(TR("Im&primer..."), QKeySequence::Print, this, &MainWindow::printDocument);
+    assign(fileMenu->addAction(TR("Im&primer..."), QKeySequence::Print, this, &MainWindow::printDocument), Icon::Print);
     fileMenu->addSeparator();
-    fileMenu->addAction(TR("&Fermer l'image"), QKeySequence("Ctrl+W"), this, &MainWindow::closeCurrentDocument);
-    fileMenu->addAction(TR("&Quitter"), QKeySequence::Quit, this, &QMainWindow::close);
+    assign(fileMenu->addAction(TR("&Fermer l'image"), QKeySequence("Ctrl+W"), this, &MainWindow::closeCurrentDocument), Icon::CloseImage);
+    assign(fileMenu->addAction(TR("&Quitter"), QKeySequence::Quit, this, &QMainWindow::close), Icon::Quit);
 
     // Menu Édition
     auto *editMenu = menuBar()->addMenu(TR("É&dition"));
-    m_undoAction = editMenu->addAction(TR("&Annuler"), QKeySequence::Undo, this, &MainWindow::undo);
-    m_redoAction = editMenu->addAction(TR("&Rétablir"), this, &MainWindow::redo);
+    m_undoAction = assign(editMenu->addAction(TR("&Annuler"), QKeySequence::Undo, this, &MainWindow::undo), Icon::Undo);
+    m_redoAction = assign(editMenu->addAction(TR("&Rétablir"), this, &MainWindow::redo), Icon::Redo);
     // paint.net redoes with Ctrl+Y; keep the platform default as an alias.
     setShortcuts(m_redoAction, {QKeySequence("Ctrl+Y"), QKeySequence::Redo});
     m_undoAction->setEnabled(false);
     m_redoAction->setEnabled(false);
     editMenu->addSeparator();
-    auto *cutAction = editMenu->addAction(TR("C&ouper"), QKeySequence::Cut, this, &MainWindow::cut);
-    auto *copyAction = editMenu->addAction(TR("&Copier"), QKeySequence::Copy, this, &MainWindow::copy);
-    editMenu->addAction(TR("Copier &fusionné"), QKeySequence("Ctrl+Shift+C"), this, &MainWindow::copyMerged);
-    auto *pasteAction = editMenu->addAction(TR("Co&ller"), QKeySequence::Paste, this, &MainWindow::paste);
-    editMenu->addAction(TR("Coller dans un &nouveau calque"), QKeySequence("Ctrl+Shift+V"), this, &MainWindow::pasteIntoNewLayer);
-    editMenu->addAction(TR("Coller dans une nouvelle &image"), QKeySequence("Ctrl+Alt+V"), this, &MainWindow::pasteIntoNewImage);
-    auto *deleteSelectionAction = editMenu->addAction(TR("&Supprimer"), QKeySequence(Qt::Key_Delete), this, &MainWindow::deleteSelectionContents);
+    auto *cutAction = assign(editMenu->addAction(TR("C&ouper"), QKeySequence::Cut, this, &MainWindow::cut), Icon::Cut);
+    auto *copyAction = assign(editMenu->addAction(TR("&Copier"), QKeySequence::Copy, this, &MainWindow::copy), Icon::Copy);
+    assign(editMenu->addAction(TR("Copier &fusionné"), QKeySequence("Ctrl+Shift+C"), this, &MainWindow::copyMerged), Icon::CopyMerged);
+    auto *pasteAction = assign(editMenu->addAction(TR("Co&ller"), QKeySequence::Paste, this, &MainWindow::paste), Icon::Paste);
+    assign(editMenu->addAction(TR("Coller dans un &nouveau calque"), QKeySequence("Ctrl+Shift+V"), this, &MainWindow::pasteIntoNewLayer), Icon::PasteNewLayer);
+    assign(editMenu->addAction(TR("Coller dans une nouvelle &image"), QKeySequence("Ctrl+Alt+V"), this, &MainWindow::pasteIntoNewImage), Icon::PasteNewImage);
+    auto *deleteSelectionAction = assign(editMenu->addAction(TR("&Supprimer"), QKeySequence(Qt::Key_Delete), this, &MainWindow::deleteSelectionContents), Icon::Delete);
     deleteSelectionAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
-    auto *fillSelectionAction = editMenu->addAction(TR("&Remplir la sélection"), QKeySequence(Qt::Key_Backspace), this, &MainWindow::fillSelection);
+    auto *fillSelectionAction = assign(editMenu->addAction(TR("&Remplir la sélection"), QKeySequence(Qt::Key_Backspace), this, &MainWindow::fillSelection), Icon::FillSelection);
     fillSelectionAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
     editMenu->addSeparator();
-    auto *selectAllAction = editMenu->addAction(TR("&Tout sélectionner"), QKeySequence::SelectAll, this, &MainWindow::selectAll);
-    auto *deselectAction = editMenu->addAction(TR("&Désélectionner"), QKeySequence("Ctrl+D"), this, &MainWindow::deselectAll);
-    auto *invertSelectionAction = editMenu->addAction(TR("&Inverser la sélection"), QKeySequence("Ctrl+I"), this, &MainWindow::invertSelection);
+    auto *selectAllAction = assign(editMenu->addAction(TR("&Tout sélectionner"), QKeySequence::SelectAll, this, &MainWindow::selectAll), Icon::SelectAll);
+    auto *deselectAction = assign(editMenu->addAction(TR("&Désélectionner"), QKeySequence("Ctrl+D"), this, &MainWindow::deselectAll), Icon::Deselect);
+    auto *invertSelectionAction = assign(editMenu->addAction(TR("&Inverser la sélection"), QKeySequence("Ctrl+I"), this, &MainWindow::invertSelection), Icon::InvertSelection);
     auto *modifySelMenu = editMenu->addMenu(TR("&Modifier la sélection"));
-    modifySelMenu->addAction(TR("&Agrandir..."), this, &MainWindow::growSelection);
-    modifySelMenu->addAction(TR("&Rétrécir..."), this, &MainWindow::shrinkSelection);
-    modifySelMenu->addAction(TR("A&doucir les bords..."), this, &MainWindow::featherSelection);
+    assign(modifySelMenu->menuAction(), Icon::ModifySelection);
+    assign(modifySelMenu->addAction(TR("&Agrandir..."), this, &MainWindow::growSelection), Icon::Grow);
+    assign(modifySelMenu->addAction(TR("&Rétrécir..."), this, &MainWindow::shrinkSelection), Icon::Shrink);
+    assign(modifySelMenu->addAction(TR("A&doucir les bords..."), this, &MainWindow::featherSelection), Icon::Feather);
     setShortcuts(cutAction, {QKeySequence::Cut, QKeySequence("Shift+Delete")});
     setShortcuts(copyAction, {QKeySequence::Copy, QKeySequence("Ctrl+Insert")});
     setShortcuts(pasteAction, {QKeySequence::Paste, QKeySequence("Shift+Insert")});
@@ -467,31 +473,34 @@ void MainWindow::createMenus() {
 
     // Menu Affichage (3rd, as in paint.net: File, Edit, View, Image, Layers, Adjustments, Effects)
     auto *viewMenu = menuBar()->addMenu(TR("&Affichage"));
-    viewMenu->addAction(TR("Zoom a&vant"), QKeySequence::ZoomIn, this, &MainWindow::zoomIn);
-    viewMenu->addAction(TR("Zoom a&rrière"), QKeySequence::ZoomOut, this, &MainWindow::zoomOut);
-    auto *zoomFitAction = viewMenu->addAction(TR("Zoom &adapté"), QKeySequence("Ctrl+B"), this, &MainWindow::zoomToFit);
-    viewMenu->addAction(TR("Zoom sur la &sélection"), QKeySequence("Ctrl+Shift+B"), this, &MainWindow::zoomToSelection);
-    auto *actualSizeAction = viewMenu->addAction(TR("Taille &réelle"), QKeySequence("Ctrl+0"), this, &MainWindow::zoomToActual);
+    assign(viewMenu->addAction(TR("Zoom a&vant"), QKeySequence::ZoomIn, this, &MainWindow::zoomIn), Icon::ZoomIn);
+    assign(viewMenu->addAction(TR("Zoom a&rrière"), QKeySequence::ZoomOut, this, &MainWindow::zoomOut), Icon::ZoomOut);
+    auto *zoomFitAction = assign(viewMenu->addAction(TR("Zoom &adapté"), QKeySequence("Ctrl+B"), this, &MainWindow::zoomToFit), Icon::ZoomFit);
+    assign(viewMenu->addAction(TR("Zoom sur la &sélection"), QKeySequence("Ctrl+Shift+B"), this, &MainWindow::zoomToSelection), Icon::ZoomSelection);
+    auto *actualSizeAction = assign(viewMenu->addAction(TR("Taille &réelle"), QKeySequence("Ctrl+0"), this, &MainWindow::zoomToActual), Icon::ActualSize);
     viewMenu->addSeparator();
-    m_gridAction = viewMenu->addAction(TR("Afficher la &grille de pixels"), this, &MainWindow::toggleGrid);
+    m_gridAction = assign(viewMenu->addAction(TR("Afficher la &grille de pixels"), this, &MainWindow::toggleGrid), Icon::PixelGrid);
     m_gridAction->setCheckable(true);
     m_rulersAction = viewMenu->addAction(TR("&Règles"), this, [this]() {
         bool show = !m_canvas->showRulers();
         m_canvas->setShowRulers(show);
         m_rulersAction->setChecked(show);
     });
+    assign(m_rulersAction, Icon::Rulers);
     // Units submenu (Pixels / Inches / Centimeters).
     auto *unitsMenu = viewMenu->addMenu(TR("&Unités"));
+    assign(unitsMenu->menuAction(), Icon::Units);
     auto *unitGroup = new QActionGroup(this);
-    auto addUnit = [&](const QString &label, CanvasWidget::Unit u, bool checked) {
+    auto addUnit = [&](const QString &label, CanvasWidget::Unit u, Icon icon, bool checked) {
         auto *a = unitsMenu->addAction(label, this, [this, u]() { m_canvas->setUnit(u); });
+        assign(a, icon);
         a->setCheckable(true);
         a->setChecked(checked);
         unitGroup->addAction(a);
     };
-    addUnit(TR("Pixels"), CanvasWidget::Unit::Pixels, true);
-    addUnit(TR("Pouces"), CanvasWidget::Unit::Inches, false);
-    addUnit(TR("Centimètres"), CanvasWidget::Unit::Centimeters, false);
+    addUnit(TR("Pixels"), CanvasWidget::Unit::Pixels, Icon::Pixels, true);
+    addUnit(TR("Pouces"), CanvasWidget::Unit::Inches, Icon::Inches, false);
+    addUnit(TR("Centimètres"), CanvasWidget::Unit::Centimeters, Icon::Centimeters, false);
     m_rulersAction->setCheckable(true);
     m_rulersAction->setChecked(true);
     setShortcuts(zoomFitAction, {QKeySequence("Ctrl+B")});
@@ -499,18 +508,18 @@ void MainWindow::createMenus() {
 
     // Menu Image
     auto *imageMenu = menuBar()->addMenu(TR("&Image"));
-    imageMenu->addAction(TR("&Redimensionner..."), QKeySequence("Ctrl+R"), this, &MainWindow::resizeImage);
-    imageMenu->addAction(TR("Taille du &canevas..."), QKeySequence("Ctrl+Shift+R"), this, &MainWindow::canvasSize);
+    assign(imageMenu->addAction(TR("&Redimensionner..."), QKeySequence("Ctrl+R"), this, &MainWindow::resizeImage), Icon::Resize);
+    assign(imageMenu->addAction(TR("Taille du &canevas..."), QKeySequence("Ctrl+Shift+R"), this, &MainWindow::canvasSize), Icon::CanvasSize);
     imageMenu->addSeparator();
-    auto *rotateCwAction = imageMenu->addAction(TR("Rotation 90° horaire"), this, &MainWindow::rotateClockwise);
-    auto *rotateCcwAction = imageMenu->addAction(TR("Rotation 90° anti-horaire"), this, &MainWindow::rotateCounterClockwise);
-    imageMenu->addAction(TR("Rotation 180°"), this, &MainWindow::rotate180);
+    auto *rotateCwAction = assign(imageMenu->addAction(TR("Rotation 90° horaire"), this, &MainWindow::rotateClockwise), Icon::RotateCw);
+    auto *rotateCcwAction = assign(imageMenu->addAction(TR("Rotation 90° anti-horaire"), this, &MainWindow::rotateCounterClockwise), Icon::RotateCcw);
+    assign(imageMenu->addAction(TR("Rotation 180°"), this, &MainWindow::rotate180), Icon::Rotate180);
     imageMenu->addSeparator();
-    imageMenu->addAction(TR("Retourner &horizontalement"), this, &MainWindow::flipHorizontal);
-    imageMenu->addAction(TR("Retourner &verticalement"), this, &MainWindow::flipVertical);
+    assign(imageMenu->addAction(TR("Retourner &horizontalement"), this, &MainWindow::flipHorizontal), Icon::FlipHorizontal);
+    assign(imageMenu->addAction(TR("Retourner &verticalement"), this, &MainWindow::flipVertical), Icon::FlipVertical);
     imageMenu->addSeparator();
-    auto *cropAction = imageMenu->addAction(TR("Rogner selon la sélection"), this, &MainWindow::cropToSelection);
-    auto *flattenAction = imageMenu->addAction(TR("&Aplatir"), this, &MainWindow::flattenImage);
+    auto *cropAction = assign(imageMenu->addAction(TR("Rogner selon la sélection"), this, &MainWindow::cropToSelection), Icon::Crop);
+    auto *flattenAction = assign(imageMenu->addAction(TR("&Aplatir"), this, &MainWindow::flattenImage), Icon::Flatten);
     setShortcuts(rotateCwAction, {QKeySequence("Ctrl+H")});
     setShortcuts(rotateCcwAction, {QKeySequence("Ctrl+G")});
     setShortcuts(cropAction, {QKeySequence("Ctrl+Shift+X")});
@@ -518,45 +527,46 @@ void MainWindow::createMenus() {
 
     // Menu Calques
     auto *layersMenu = menuBar()->addMenu(TR("&Calques"));
-    layersMenu->addAction(TR("Ajouter un calque"), QKeySequence("Ctrl+Shift+N"), this, [this]() { m_document->addLayer(); });
-    auto *deleteLayerAction = layersMenu->addAction(TR("Supprimer le calque"), this, [this]() { m_document->removeLayer(m_document->activeLayerIndex()); });
-    layersMenu->addAction(TR("Dupliquer le calque"), QKeySequence("Ctrl+Shift+D"), this, [this]() { m_document->duplicateLayer(m_document->activeLayerIndex()); });
-    layersMenu->addAction(TR("Fusionner vers le bas"), QKeySequence("Ctrl+M"), this, [this]() { m_document->mergeLayerDown(m_document->activeLayerIndex()); });
-    layersMenu->addAction(TR("Importer depuis un fichier..."), this, &MainWindow::importLayerFromFile);
+    assign(layersMenu->addAction(TR("Ajouter un calque"), QKeySequence("Ctrl+Shift+N"), this, [this]() { m_document->addLayer(); }), Icon::AddLayer);
+    auto *deleteLayerAction = assign(layersMenu->addAction(TR("Supprimer le calque"), this, [this]() { m_document->removeLayer(m_document->activeLayerIndex()); }), Icon::DeleteLayer);
+    assign(layersMenu->addAction(TR("Dupliquer le calque"), QKeySequence("Ctrl+Shift+D"), this, [this]() { m_document->duplicateLayer(m_document->activeLayerIndex()); }), Icon::DuplicateLayer);
+    assign(layersMenu->addAction(TR("Fusionner vers le bas"), QKeySequence("Ctrl+M"), this, [this]() { m_document->mergeLayerDown(m_document->activeLayerIndex()); }), Icon::MergeDown);
+    assign(layersMenu->addAction(TR("Importer depuis un fichier..."), this, &MainWindow::importLayerFromFile), Icon::ImportLayer);
     layersMenu->addSeparator();
-    layersMenu->addAction(TR("Monter le calque"), QKeySequence("Ctrl+Shift+Up"), this, &MainWindow::moveActiveLayerUp);
-    layersMenu->addAction(TR("Descendre le calque"), QKeySequence("Ctrl+Shift+Down"), this, &MainWindow::moveActiveLayerDown);
+    assign(layersMenu->addAction(TR("Monter le calque"), QKeySequence("Ctrl+Shift+Up"), this, &MainWindow::moveActiveLayerUp), Icon::LayerUp);
+    assign(layersMenu->addAction(TR("Descendre le calque"), QKeySequence("Ctrl+Shift+Down"), this, &MainWindow::moveActiveLayerDown), Icon::LayerDown);
     auto *flipLayerMenu = layersMenu->addMenu(TR("Retourner le calque"));
-    flipLayerMenu->addAction(TR("&Horizontalement"), this, &MainWindow::flipActiveLayerHorizontal);
-    flipLayerMenu->addAction(TR("&Verticalement"), this, &MainWindow::flipActiveLayerVertical);
-    layersMenu->addAction(TR("Rotation / Zoom du calque..."), this, &MainWindow::showRotateZoomLayerDialog);
+    assign(flipLayerMenu->menuAction(), Icon::FlipLayer);
+    assign(flipLayerMenu->addAction(TR("&Horizontalement"), this, &MainWindow::flipActiveLayerHorizontal), Icon::FlipHorizontal);
+    assign(flipLayerMenu->addAction(TR("&Verticalement"), this, &MainWindow::flipActiveLayerVertical), Icon::FlipVertical);
+    assign(layersMenu->addAction(TR("Rotation / Zoom du calque..."), this, &MainWindow::showRotateZoomLayerDialog), Icon::RotateZoomLayer);
     layersMenu->addSeparator();
-    auto *layerPropertiesAction = layersMenu->addAction(TR("&Propriétés du calque..."), this, &MainWindow::showLayerPropertiesDialog);
-    auto *toggleLayerVisibilityAction = layersMenu->addAction(TR("Basculer la visibilité"), this, &MainWindow::toggleActiveLayerVisibility);
+    auto *layerPropertiesAction = assign(layersMenu->addAction(TR("&Propriétés du calque..."), this, &MainWindow::showLayerPropertiesDialog), Icon::LayerProperties);
+    auto *toggleLayerVisibilityAction = assign(layersMenu->addAction(TR("Basculer la visibilité"), this, &MainWindow::toggleActiveLayerVisibility), Icon::LayerVisibility);
     setShortcuts(deleteLayerAction, {QKeySequence("Ctrl+Shift+Delete")});
     setShortcuts(layerPropertiesAction, {QKeySequence("F4")});
     setShortcuts(toggleLayerVisibilityAction, {QKeySequence("Ctrl+,")});
 
     // Menu Ajustements
     auto *adjMenu = menuBar()->addMenu(TR("A&justements"));
-    auto *autoLevelAction = adjMenu->addAction(TR("Niveau automatique"), this, [this]() { applyAdjustment(9); });
+    auto *autoLevelAction = assign(adjMenu->addAction(TR("Niveau automatique"), this, [this]() { applyAdjustment(9); }), Icon::AutoLevel);
     adjMenu->addSeparator();
-    auto *brightnessAction = adjMenu->addAction(TR("Luminosité / Contraste..."), this, [this]() { applyAdjustment(0); });
-    auto *hueSatAction = adjMenu->addAction(TR("Teinte / Saturation..."), this, [this]() { applyAdjustment(1); });
-    auto *levelsAction = adjMenu->addAction(TR("Niveaux..."), this, [this]() { applyAdjustment(2); });
-    auto *curvesAction = adjMenu->addAction(TR("Courbes..."), this, [this]() { applyAdjustment(3); });
+    auto *brightnessAction = assign(adjMenu->addAction(TR("Luminosité / Contraste..."), this, [this]() { applyAdjustment(0); }), Icon::BrightnessContrast);
+    auto *hueSatAction = assign(adjMenu->addAction(TR("Teinte / Saturation..."), this, [this]() { applyAdjustment(1); }), Icon::HueSaturation);
+    auto *levelsAction = assign(adjMenu->addAction(TR("Niveaux..."), this, [this]() { applyAdjustment(2); }), Icon::Levels);
+    auto *curvesAction = assign(adjMenu->addAction(TR("Courbes..."), this, [this]() { applyAdjustment(3); }), Icon::Curves);
     adjMenu->addSeparator();
-    auto *invertColorsAction = adjMenu->addAction(TR("Inverser les couleurs"), this, [this]() { applyAdjustment(4); });
-    auto *sepiaAction = adjMenu->addAction(TR("Sépia..."), this, [this]() { applyAdjustment(5); });
-    auto *posterizeAction = adjMenu->addAction(TR("Postériser..."), this, [this]() { applyAdjustment(6); });
-    auto *blackWhiteAction = adjMenu->addAction(TR("Noir et blanc"), this, [this]() { applyAdjustment(7); });
-    adjMenu->addAction(TR("Seuil..."), this, [this]() { applyAdjustment(14); });
-    adjMenu->addAction(TR("Balance des couleurs..."), this, [this]() { applyAdjustment(8); });
+    auto *invertColorsAction = assign(adjMenu->addAction(TR("Inverser les couleurs"), this, [this]() { applyAdjustment(4); }), Icon::InvertColors);
+    auto *sepiaAction = assign(adjMenu->addAction(TR("Sépia..."), this, [this]() { applyAdjustment(5); }), Icon::Sepia);
+    auto *posterizeAction = assign(adjMenu->addAction(TR("Postériser..."), this, [this]() { applyAdjustment(6); }), Icon::Posterize);
+    auto *blackWhiteAction = assign(adjMenu->addAction(TR("Noir et blanc"), this, [this]() { applyAdjustment(7); }), Icon::BlackAndWhite);
+    assign(adjMenu->addAction(TR("Seuil..."), this, [this]() { applyAdjustment(14); }), Icon::Threshold);
+    assign(adjMenu->addAction(TR("Balance des couleurs..."), this, [this]() { applyAdjustment(8); }), Icon::ColorBalance);
     adjMenu->addSeparator();
-    adjMenu->addAction(TR("Exposition..."), this, [this]() { applyAdjustment(10); });
-    adjMenu->addAction(TR("Hautes / Basses lumières..."), this, [this]() { applyAdjustment(11); });
-    adjMenu->addAction(TR("Température / Teinte..."), this, [this]() { applyAdjustment(12); });
-    adjMenu->addAction(TR("Inverser l'alpha"), this, [this]() { applyAdjustment(13); });
+    assign(adjMenu->addAction(TR("Exposition..."), this, [this]() { applyAdjustment(10); }), Icon::Exposure);
+    assign(adjMenu->addAction(TR("Hautes / Basses lumières..."), this, [this]() { applyAdjustment(11); }), Icon::HighlightsShadows);
+    assign(adjMenu->addAction(TR("Température / Teinte..."), this, [this]() { applyAdjustment(12); }), Icon::TemperatureTint);
+    assign(adjMenu->addAction(TR("Inverser l'alpha"), this, [this]() { applyAdjustment(13); }), Icon::InvertAlpha);
     setShortcuts(autoLevelAction, {QKeySequence("Ctrl+Shift+L")});
     setShortcuts(brightnessAction, {QKeySequence("Ctrl+Shift+T")});
     setShortcuts(hueSatAction, {QKeySequence("Ctrl+Shift+U")});
@@ -573,67 +583,77 @@ void MainWindow::createMenus() {
     m_repeatEffectAction = fxMenu->addAction(TR("Répéter le dernier effet"), this, [this]() {
         if (m_lastEffect) m_lastEffect();
     });
+    assign(m_repeatEffectAction, Icon::RepeatEffect);
     m_repeatEffectAction->setShortcut(QKeySequence("Ctrl+F"));
     m_repeatEffectAction->setEnabled(false);
     fxMenu->addSeparator();
 
     auto *artisticMenu = fxMenu->addMenu(TR("Artistique"));
-    artisticMenu->addAction(TR("Croquis à l'encre..."), this, [this]() { applyEffect(8); });
-    artisticMenu->addAction(TR("Peinture à l'huile..."), this, [this]() { applyEffect(5); });
-    artisticMenu->addAction(TR("Croquis au crayon..."), this, [this]() { applyEffect(9); });
+    assign(artisticMenu->menuAction(), Icon::Artistic);
+    assign(artisticMenu->addAction(TR("Croquis à l'encre..."), this, [this]() { applyEffect(8); }), Icon::InkSketch);
+    assign(artisticMenu->addAction(TR("Peinture à l'huile..."), this, [this]() { applyEffect(5); }), Icon::OilPainting);
+    assign(artisticMenu->addAction(TR("Croquis au crayon..."), this, [this]() { applyEffect(9); }), Icon::PencilSketch);
 
     auto *blursMenu = fxMenu->addMenu(TR("Flous"));
-    blursMenu->addAction(TR("Fragment..."), this, [this]() { applyEffect(17); });
-    blursMenu->addAction(TR("Flou gaussien..."), this, [this]() { applyEffect(0); });
-    blursMenu->addAction(TR("Flou directionnel..."), this, [this]() { applyEffect(7); });
-    blursMenu->addAction(TR("Flou radial..."), this, [this]() { applyEffect(13); });
-    blursMenu->addAction(TR("Flou de surface..."), this, [this]() { applyEffect(15); });
-    blursMenu->addAction(TR("Flou..."), this, [this]() { applyEffect(16); });
-    blursMenu->addAction(TR("Flou de zoom..."), this, [this]() { applyEffect(14); });
+    assign(blursMenu->menuAction(), Icon::Blurs);
+    assign(blursMenu->addAction(TR("Fragment..."), this, [this]() { applyEffect(17); }), Icon::Fragment);
+    assign(blursMenu->addAction(TR("Flou gaussien..."), this, [this]() { applyEffect(0); }), Icon::GaussianBlur);
+    assign(blursMenu->addAction(TR("Flou directionnel..."), this, [this]() { applyEffect(7); }), Icon::MotionBlur);
+    assign(blursMenu->addAction(TR("Flou radial..."), this, [this]() { applyEffect(13); }), Icon::RadialBlur);
+    assign(blursMenu->addAction(TR("Flou de surface..."), this, [this]() { applyEffect(15); }), Icon::SurfaceBlur);
+    assign(blursMenu->addAction(TR("Flou..."), this, [this]() { applyEffect(16); }), Icon::Blur);
+    assign(blursMenu->addAction(TR("Flou de zoom..."), this, [this]() { applyEffect(14); }), Icon::ZoomBlur);
 
     auto *distortMenu = fxMenu->addMenu(TR("Déformation"));
-    distortMenu->addAction(TR("Bombement..."), this, [this]() { applyEffect(18); });
-    distortMenu->addAction(TR("Cristalliser..."), this, [this]() { applyEffect(20); });
-    distortMenu->addAction(TR("Bosselure..."), this, [this]() { applyEffect(22); });
-    distortMenu->addAction(TR("Verre givré..."), this, [this]() { applyEffect(19); });
-    distortMenu->addAction(TR("Pixéliser..."), this, [this]() { applyEffect(6); });
-    distortMenu->addAction(TR("Inversion polaire..."), this, [this]() { applyEffect(23); });
-    distortMenu->addAction(TR("Réflexion en mosaïque..."), this, [this]() { applyEffect(21); });
-    distortMenu->addAction(TR("Torsion..."), this, [this]() { applyEffect(24); });
+    assign(distortMenu->menuAction(), Icon::Distort);
+    assign(distortMenu->addAction(TR("Bombement..."), this, [this]() { applyEffect(18); }), Icon::Bulge);
+    assign(distortMenu->addAction(TR("Cristalliser..."), this, [this]() { applyEffect(20); }), Icon::Crystalize);
+    assign(distortMenu->addAction(TR("Bosselure..."), this, [this]() { applyEffect(22); }), Icon::Dents);
+    assign(distortMenu->addAction(TR("Verre givré..."), this, [this]() { applyEffect(19); }), Icon::FrostedGlass);
+    assign(distortMenu->addAction(TR("Pixéliser..."), this, [this]() { applyEffect(6); }), Icon::Pixelate);
+    assign(distortMenu->addAction(TR("Inversion polaire..."), this, [this]() { applyEffect(23); }), Icon::PolarInversion);
+    assign(distortMenu->addAction(TR("Réflexion en mosaïque..."), this, [this]() { applyEffect(21); }), Icon::TileReflection);
+    assign(distortMenu->addAction(TR("Torsion..."), this, [this]() { applyEffect(24); }), Icon::Twist);
 
     auto *noiseMenu = fxMenu->addMenu(TR("Bruit"));
-    noiseMenu->addAction(TR("Ajouter du bruit..."), this, [this]() { applyEffect(2); });
-    noiseMenu->addAction(TR("Médiane..."), this, [this]() { applyEffect(25); });
-    noiseMenu->addAction(TR("Quantifier..."), this, [this]() { applyEffect(27); });
-    noiseMenu->addAction(TR("Réduire le bruit..."), this, [this]() { applyEffect(26); });
+    assign(noiseMenu->menuAction(), Icon::Noise);
+    assign(noiseMenu->addAction(TR("Ajouter du bruit..."), this, [this]() { applyEffect(2); }), Icon::AddNoise);
+    assign(noiseMenu->addAction(TR("Médiane..."), this, [this]() { applyEffect(25); }), Icon::Median);
+    assign(noiseMenu->addAction(TR("Quantifier..."), this, [this]() { applyEffect(27); }), Icon::Quantize);
+    assign(noiseMenu->addAction(TR("Réduire le bruit..."), this, [this]() { applyEffect(26); }), Icon::ReduceNoise);
 
     auto *objectMenu = fxMenu->addMenu(TR("Objet"));
-    objectMenu->addAction(TR("Ombre portée..."), this, [this]() { applyEffect(36); });
+    assign(objectMenu->menuAction(), Icon::Object);
+    assign(objectMenu->addAction(TR("Ombre portée..."), this, [this]() { applyEffect(36); }), Icon::DropShadow);
 
     auto *photoMenu = fxMenu->addMenu(TR("Photo"));
-    photoMenu->addAction(TR("Lueur..."), this, [this]() { applyEffect(28); });
-    photoMenu->addAction(TR("Suppression yeux rouges..."), this, [this]() { applyEffect(29); });
-    photoMenu->addAction(TR("Netteté..."), this, [this]() { applyEffect(1); });
-    photoMenu->addAction(TR("Adoucir le portrait..."), this, [this]() { applyEffect(30); });
-    photoMenu->addAction(TR("Vignette..."), this, [this]() { applyEffect(31); });
+    assign(photoMenu->menuAction(), Icon::Photo);
+    assign(photoMenu->addAction(TR("Lueur..."), this, [this]() { applyEffect(28); }), Icon::Glow);
+    assign(photoMenu->addAction(TR("Suppression yeux rouges..."), this, [this]() { applyEffect(29); }), Icon::RedEye);
+    assign(photoMenu->addAction(TR("Netteté..."), this, [this]() { applyEffect(1); }), Icon::Sharpen);
+    assign(photoMenu->addAction(TR("Adoucir le portrait..."), this, [this]() { applyEffect(30); }), Icon::SoftenPortrait);
+    assign(photoMenu->addAction(TR("Vignette..."), this, [this]() { applyEffect(31); }), Icon::Vignette);
 
     auto *renderMenu = fxMenu->addMenu(TR("Rendu"));
-    renderMenu->addAction(TR("Nuages..."), this, [this]() { applyEffect(10); });
-    renderMenu->addAction(TR("Fractale Julia..."), this, [this]() { applyEffect(11); });
-    renderMenu->addAction(TR("Fractale Mandelbrot..."), this, [this]() { applyEffect(12); });
-    renderMenu->addAction(TR("Turbulence..."), this, [this]() { applyEffect(32); });
+    assign(renderMenu->menuAction(), Icon::Render);
+    assign(renderMenu->addAction(TR("Nuages..."), this, [this]() { applyEffect(10); }), Icon::Clouds);
+    assign(renderMenu->addAction(TR("Fractale Julia..."), this, [this]() { applyEffect(11); }), Icon::JuliaFractal);
+    assign(renderMenu->addAction(TR("Fractale Mandelbrot..."), this, [this]() { applyEffect(12); }), Icon::MandelbrotFractal);
+    assign(renderMenu->addAction(TR("Turbulence..."), this, [this]() { applyEffect(32); }), Icon::Turbulence);
 
     auto *stylizeMenu = fxMenu->addMenu(TR("Styliser"));
-    stylizeMenu->addAction(TR("Détection de contours"), this, [this]() { applyEffect(4); });
-    stylizeMenu->addAction(TR("Estampage..."), this, [this]() { applyEffect(3); });
-    stylizeMenu->addAction(TR("Morphologie..."), this, [this]() { applyEffect(35); });
-    stylizeMenu->addAction(TR("Contour..."), this, [this]() { applyEffect(34); });
-    stylizeMenu->addAction(TR("Relief..."), this, [this]() { applyEffect(33); });
+    assign(stylizeMenu->menuAction(), Icon::Stylize);
+    assign(stylizeMenu->addAction(TR("Détection de contours"), this, [this]() { applyEffect(4); }), Icon::EdgeDetect);
+    assign(stylizeMenu->addAction(TR("Estampage..."), this, [this]() { applyEffect(3); }), Icon::Emboss);
+    assign(stylizeMenu->addAction(TR("Morphologie..."), this, [this]() { applyEffect(35); }), Icon::Morphology);
+    assign(stylizeMenu->addAction(TR("Contour..."), this, [this]() { applyEffect(34); }), Icon::Outline);
+    assign(stylizeMenu->addAction(TR("Relief..."), this, [this]() { applyEffect(33); }), Icon::Relief);
 
     // External effect plugins (Effets ▸ Plugins). Entirely additive — the submenu is
     // always present so the feature is discoverable, and lists whatever loaded.
     fxMenu->addSeparator();
     auto *pluginsMenu = fxMenu->addMenu(TR("Plugins"));
+    assign(pluginsMenu->menuAction(), Icon::Plugins);
     populatePluginsMenu(pluginsMenu);
 
     // paint.net has no Window/Help menus: the four utility windows plus Settings
@@ -643,6 +663,8 @@ void MainWindow::createMenus() {
 
 void MainWindow::populatePluginsMenu(QMenu *pluginsMenu) {
     if (!pluginsMenu) return;
+    using MenuIcons::assign;
+    using Icon = MenuIcons::Id;
 
     if (!m_pluginManager) {
         m_pluginManager = std::make_unique<PluginManager>();
@@ -651,23 +673,23 @@ void MainWindow::populatePluginsMenu(QMenu *pluginsMenu) {
 
     const auto &effects = m_pluginManager->effects();
     if (effects.empty()) {
-        QAction *none = pluginsMenu->addAction(TR("Aucun plugin chargé"));
+        QAction *none = assign(pluginsMenu->addAction(TR("Aucun plugin chargé")), Icon::Plugin);
         none->setEnabled(false);
     } else {
         for (const auto &eff : effects) {
             PluginEffect *raw = eff.get();
-            pluginsMenu->addAction(eff->name(), this, [this, raw]() { runPluginEffect(raw); });
+            assign(pluginsMenu->addAction(eff->name(), this, [this, raw]() { runPluginEffect(raw); }), Icon::Plugin);
         }
     }
 
     pluginsMenu->addSeparator();
-    pluginsMenu->addAction(TR("Ouvrir le dossier des plugins…"), this, [this]() {
+    assign(pluginsMenu->addAction(TR("Ouvrir le dossier des plugins…"), this, [this]() {
         const QStringList dirs = PluginManager::defaultPluginDirs();
         if (dirs.isEmpty()) return;
         const QString target = dirs.last();   // the writable app-data plugins dir
         QDir().mkpath(target);
         QDesktopServices::openUrl(QUrl::fromLocalFile(target));
-    });
+    }), Icon::PluginsFolder);
 }
 
 void MainWindow::runPluginEffect(PluginEffect *effect) {
@@ -759,6 +781,7 @@ void MainWindow::applyTheme() {
     // The reset/swap icons are painted pixmaps, so a stylesheet can't recolour
     // them: redraw them for the new scheme.
     if (m_colorsPanel) m_colorsPanel->refreshIcons();
+    MenuIcons::refresh(menuBar());
 }
 
 void MainWindow::retranslateUi() {
@@ -1928,21 +1951,24 @@ void MainWindow::updateRecentFilesMenu() {
     if (!m_recentFilesMenu) return;
     m_recentFilesMenu->clear();
     if (m_recentFiles.isEmpty()) {
-        m_recentFilesMenu->addAction(TR("(aucun)"))->setEnabled(false);
+        MenuIcons::assign(m_recentFilesMenu->addAction(TR("(aucun)")), MenuIcons::Id::RecentFile)
+            ->setEnabled(false);
         return;
     }
     for (const QString &path : m_recentFiles) {
         QAction *a = m_recentFilesMenu->addAction(QFileInfo(path).fileName(),
                                                   this, &MainWindow::openRecentFile);
+        MenuIcons::assign(a, MenuIcons::Id::RecentFile);
         a->setData(path);
         a->setToolTip(path);
     }
     m_recentFilesMenu->addSeparator();
-    m_recentFilesMenu->addAction(TR("Effacer la liste"), this, [this]() {
+    QAction *clearAction = m_recentFilesMenu->addAction(TR("Effacer la liste"), this, [this]() {
         m_recentFiles.clear();
         QSettings().setValue("recentFiles", m_recentFiles);
         updateRecentFilesMenu();
     });
+    MenuIcons::assign(clearAction, MenuIcons::Id::ClearList);
 }
 
 bool MainWindow::saveDocument() {

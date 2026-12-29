@@ -23,6 +23,8 @@
 #include "dialogs/saveconfigdialog.h"
 #include "plugins/pluginmanager.h"
 #include "plugins/plugineffect.h"
+#include "effects/pack/pack.h"
+#include "dialogs/packdialog.h"
 #include "tools/tool.h"
 #include "tools/brushtool.h"
 #include "tools/erasertool.h"
@@ -131,6 +133,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QStandardPaths>
+#include <QImageReader>
 
 // One-line tool description used in tooltips (defined further down).
 QString toolDescription(ToolType t);
@@ -141,6 +144,8 @@ QString toolDescription(ToolType t);
 #ifndef PAINTSW_VERSION_STR
 #define PAINTSW_VERSION_STR "dev"
 #endif
+static QImage clipboardImage();
+
 static QString appTitleSuffix() {
     return QStringLiteral(" - paint.software " PAINTSW_VERSION_STR);
 }
@@ -577,6 +582,18 @@ void MainWindow::createMenus() {
     setShortcuts(posterizeAction, {QKeySequence("Ctrl+Shift+P")});
     setShortcuts(blackWhiteAction, {QKeySequence("Ctrl+Shift+G")});
 
+    // Extended effects describe themselves; each menu lists its own after the
+    // built-in entries.
+    const auto addPack = [this](QMenu *menu, Pack::Menu where) {
+        for (const Pack::Definition &d : Pack::definitions()) {
+            if (d.menu != where) continue;
+            const QString title = TR(d.title) + (d.params.isEmpty() ? "" : "...");
+            assign(menu->addAction(title, this, [this, &d]() { runPackEffect(d); }), d.icon);
+        }
+    };
+    adjMenu->addSeparator();
+    addPack(adjMenu, Pack::Menu::Adjustments);
+
     // Menu Effets
     auto *fxMenu = menuBar()->addMenu(TR("&Effets"));
 
@@ -593,6 +610,7 @@ void MainWindow::createMenus() {
     assign(artisticMenu->addAction(TR("Croquis à l'encre..."), this, [this]() { applyEffect(8); }), Icon::InkSketch);
     assign(artisticMenu->addAction(TR("Peinture à l'huile..."), this, [this]() { applyEffect(5); }), Icon::OilPainting);
     assign(artisticMenu->addAction(TR("Croquis au crayon..."), this, [this]() { applyEffect(9); }), Icon::PencilSketch);
+    addPack(artisticMenu, Pack::Menu::Artistic);
 
     auto *blursMenu = fxMenu->addMenu(TR("Flous"));
     assign(blursMenu->menuAction(), Icon::Blurs);
@@ -603,6 +621,11 @@ void MainWindow::createMenus() {
     assign(blursMenu->addAction(TR("Flou de surface..."), this, [this]() { applyEffect(15); }), Icon::SurfaceBlur);
     assign(blursMenu->addAction(TR("Flou..."), this, [this]() { applyEffect(16); }), Icon::Blur);
     assign(blursMenu->addAction(TR("Flou de zoom..."), this, [this]() { applyEffect(14); }), Icon::ZoomBlur);
+    addPack(blursMenu, Pack::Menu::Blurs);
+
+    auto *colorMenu = fxMenu->addMenu(TR("Couleur"));
+    assign(colorMenu->menuAction(), Icon::ColorEffects);
+    addPack(colorMenu, Pack::Menu::Color);
 
     auto *distortMenu = fxMenu->addMenu(TR("Déformation"));
     assign(distortMenu->menuAction(), Icon::Distort);
@@ -615,6 +638,10 @@ void MainWindow::createMenus() {
     assign(distortMenu->addAction(TR("Réflexion en mosaïque..."), this, [this]() { applyEffect(21); }), Icon::TileReflection);
     assign(distortMenu->addAction(TR("Torsion..."), this, [this]() { applyEffect(24); }), Icon::Twist);
 
+    auto *fillMenu = fxMenu->addMenu(TR("Remplissage"));
+    assign(fillMenu->menuAction(), Icon::Fill);
+    addPack(fillMenu, Pack::Menu::Fill);
+
     auto *noiseMenu = fxMenu->addMenu(TR("Bruit"));
     assign(noiseMenu->menuAction(), Icon::Noise);
     assign(noiseMenu->addAction(TR("Ajouter du bruit..."), this, [this]() { applyEffect(2); }), Icon::AddNoise);
@@ -625,6 +652,7 @@ void MainWindow::createMenus() {
     auto *objectMenu = fxMenu->addMenu(TR("Objet"));
     assign(objectMenu->menuAction(), Icon::Object);
     assign(objectMenu->addAction(TR("Ombre portée..."), this, [this]() { applyEffect(36); }), Icon::DropShadow);
+    addPack(objectMenu, Pack::Menu::Object);
 
     auto *photoMenu = fxMenu->addMenu(TR("Photo"));
     assign(photoMenu->menuAction(), Icon::Photo);
@@ -633,6 +661,7 @@ void MainWindow::createMenus() {
     assign(photoMenu->addAction(TR("Netteté..."), this, [this]() { applyEffect(1); }), Icon::Sharpen);
     assign(photoMenu->addAction(TR("Adoucir le portrait..."), this, [this]() { applyEffect(30); }), Icon::SoftenPortrait);
     assign(photoMenu->addAction(TR("Vignette..."), this, [this]() { applyEffect(31); }), Icon::Vignette);
+    addPack(photoMenu, Pack::Menu::Photo);
 
     auto *renderMenu = fxMenu->addMenu(TR("Rendu"));
     assign(renderMenu->menuAction(), Icon::Render);
@@ -640,6 +669,11 @@ void MainWindow::createMenus() {
     assign(renderMenu->addAction(TR("Fractale Julia..."), this, [this]() { applyEffect(11); }), Icon::JuliaFractal);
     assign(renderMenu->addAction(TR("Fractale Mandelbrot..."), this, [this]() { applyEffect(12); }), Icon::MandelbrotFractal);
     assign(renderMenu->addAction(TR("Turbulence..."), this, [this]() { applyEffect(32); }), Icon::Turbulence);
+    addPack(renderMenu, Pack::Menu::Render);
+
+    auto *selectionMenu = fxMenu->addMenu(TR("Sélection"));
+    assign(selectionMenu->menuAction(), Icon::SelectionEffects);
+    addPack(selectionMenu, Pack::Menu::Selection);
 
     auto *stylizeMenu = fxMenu->addMenu(TR("Styliser"));
     assign(stylizeMenu->menuAction(), Icon::Stylize);
@@ -648,6 +682,14 @@ void MainWindow::createMenus() {
     assign(stylizeMenu->addAction(TR("Morphologie..."), this, [this]() { applyEffect(35); }), Icon::Morphology);
     assign(stylizeMenu->addAction(TR("Contour..."), this, [this]() { applyEffect(34); }), Icon::Outline);
     assign(stylizeMenu->addAction(TR("Relief..."), this, [this]() { applyEffect(33); }), Icon::Relief);
+    addPack(stylizeMenu, Pack::Menu::Stylize);
+
+    auto *textMenu = fxMenu->addMenu(TR("Effets de texte"));
+    assign(textMenu->menuAction(), Icon::TextEffects);
+    addPack(textMenu, Pack::Menu::Text);
+
+    fxMenu->addSeparator();
+    addPack(fxMenu, Pack::Menu::Effects);
 
     // External effect plugins (Effets ▸ Plugins). Entirely additive — the submenu is
     // always present so the feature is discoverable, and lists whatever loaded.
@@ -717,6 +759,81 @@ void MainWindow::runPluginEffect(PluginEffect *effect) {
     effect->setValues(dlg.values());
     applyImageOperationToTargetLayers(
         [effect](const QImage &image) { return effect->apply(image); }, effect->name());
+}
+
+void MainWindow::runPackEffect(const Pack::Definition &effect) {
+    if (!m_document) return;
+    std::vector<int> targets;
+    for (int index : targetLayerIndices())
+        if (const Layer *layer = m_document->layerAt(index); layer && !layer->isLocked()) targets.push_back(index);
+    if (targets.empty()) return;
+
+    const auto currentContext = [this]() {
+        Pack::Context context;
+        context.selection = m_document->selection();
+        context.clipboard = clipboardImage();
+        context.primary = m_document->primaryColor();
+        context.secondary = m_document->secondaryColor();
+        context.locale = QLocale(I18n::language());
+        return context;
+    };
+    Pack::Context context = currentContext();
+    if (effect.needsClipboard && context.clipboard.isNull()) {
+        QMessageBox::information(this, TR(effect.title), TR("Le presse-papiers ne contient pas d'image."));
+        return;
+    }
+
+    QVariantMap values = Pack::defaultValues(effect, context);
+    // Definitions live as long as the application, so workers may refer to them.
+    const auto operation = [&effect](const QVariantMap &v, const Pack::Context &c) -> PlacedOperation {
+        return [&effect, v, c](const QImage &image, const QPoint &origin) {
+            return Pack::render(effect, image, v, c, origin);
+        };
+    };
+    const QString title = TR(effect.title);
+    AdjustmentPreview preview(m_document, m_canvas, targets, nullptr, !effect.wholeLayer);
+    if (!effect.params.isEmpty()) {
+        PackDialog dlg(effect, values, this);
+        QString loaded;
+        const auto update = [&]() {
+            values = dlg.values();
+            // Read an image file once, here, rather than on every render.
+            if (const QString path = values.value("file").toString(); path != loaded) {
+                loaded = path;
+                QImageReader reader(path);
+                reader.setAutoTransform(true);
+                context.file = path.isEmpty() ? QImage() : reader.read();
+            }
+            Pack::Context live = context;
+            live.preview = true;
+            preview.request(operation(values, live));
+        };
+        connect(&dlg, &PackDialog::parametersChanged, &preview, update);
+        connect(&dlg, &QDialog::rejected, &preview, &AdjustmentPreview::cancel);
+        update();
+        if (dlg.exec() != QDialog::Accepted) { preview.cancel(); return; }
+        values = dlg.values();
+    }
+    preview.commit(operation(values, context), title);
+    m_canvas->updateCanvas();
+
+    m_lastEffect = [this, &effect, operation, values, currentContext, title, file = context.file]() {
+        if (!m_document) return;
+        // Same settings, but on the current layer, selection and clipboard.
+        Pack::Context now = currentContext();
+        now.file = file;
+        std::vector<int> layers;
+        for (int index : targetLayerIndices())
+            if (const Layer *layer = m_document->layerAt(index); layer && !layer->isLocked()) layers.push_back(index);
+        AdjustmentPreview repeat(m_document, m_canvas, layers, nullptr, !effect.wholeLayer);
+        repeat.commit(operation(values, now), title);
+        m_canvas->updateCanvas();
+    };
+    m_lastEffectLabel = title;
+    if (m_repeatEffectAction) {
+        m_repeatEffectAction->setEnabled(true);
+        m_repeatEffectAction->setText(TR("Répéter : ") + title);
+    }
 }
 
 void MainWindow::rebuildToolsPaletteTooltips() {
@@ -1803,7 +1920,6 @@ bool MainWindow::maybeSave() {
     return maybeSaveDocument(m_document);
 }
 
-static QImage clipboardImage();
 
 void MainWindow::newDocument() {
     NewDocumentDialog dlg(this);

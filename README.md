@@ -37,6 +37,9 @@ maintainer's final approval (see [Contributing](#-contributing--en)).
 - **Adjustments:** Brightness/Contrast, Hue/Saturation, Levels, Curves, Black & White, Sepia,
   Posterize, Color Balance, Exposure, Highlights/Shadows, Temperature/Tint, Invert…
 - **30+ effects:** blurs, sharpen, emboss, edge detect, oil paint, pixelate, distortions, drop shadow…
+- **46 extended effects** covering the feature list of BoltBait's popular Paint.NET plugin pack, written from
+  scratch: object & selection bevel / feather / outline / inner shadow, alpha masks, seam carving, level horizon,
+  meme maker, calendar, charts, gradients, flames, shaped text, dithering… all previewed live on the canvas
 - **Live-preview dialogs** for adjustments and effects (see the result as you drag the sliders)
 - **Plugin system** — load external effect plugins (native C ABI) that appear under Effects ▸ Plugins, just like Paint.NET ([how to write one](plugins/README.md)). A sample plugin ships with the package.
 - **Selections** with feather / grow / shrink and confined editing — move the marquee alone, or grab a

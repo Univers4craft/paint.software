@@ -36,6 +36,18 @@ enum class Id {
     Photo, Glow, RedEye, Sharpen, SoftenPortrait, Vignette,
     Render, Clouds, JuliaFractal, MandelbrotFractal, Turbulence,
     Stylize, EdgeDetect, Emboss, Morphology, Outline, Relief,
+    // Extended effects (effects/pack)
+    BlackWhitePlus, ColorBalancePlus, CombinedAdjustments, Transparency, HueSaturationPlus,
+    Dream, OilPaintPlus, Pastel, GaussianBlurPlus, ColorEffects, ComplementaryColors,
+    Fill, FillClipboard, FillFile,
+    ApplyAlphaMask, PasteAlpha, AlphaToGray, GrayToAlpha, BevelObject, FeatherObject,
+    InnerShadowObject, OutlineObject, DropShadowPlus,
+    LevelHorizon, MemeMaker, PhotoAdjustments, RemoveDust, VignettePlus, SharpenClassic,
+    SharpenLandscape, SeamCarving,
+    Calendar, Flames, Chart, Dimensions, Gradients, GridCheckerboard, PolygonStar,
+    SelectionEffects, BevelSelection, BlurSelectionEdge, FeatherSelectionEdge,
+    InnerShadowSelection, OutlineSelection,
+    EdgeDetectClassic, FloydSteinberg, TextEffects, TextFunFactory,
     Plugins, Plugin, PluginsFolder,
 };
 

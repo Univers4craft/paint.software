@@ -2,14 +2,21 @@
 #include "imageoperation.h"
 QImage adjustedImage(const QImage &source, const QPoint &offset,
                      const Selection &selection, const ImageOperation &operation) {
+    return adjustedImage(source, offset, selection,
+                         PlacedOperation([&operation](const QImage &image, const QPoint &) {
+                             return operation(image);
+                         }));
+}
+QImage adjustedImage(const QImage &source, const QPoint &offset,
+                     const Selection &selection, const PlacedOperation &operation) {
     if (!selection.hasSelection()) {
-        QImage result = operation(source);
+        QImage result = operation(source, offset);
         return result.size() == source.size() ? result.convertToFormat(source.format()) : source;
     }
     QRect rect = selection.boundingRect().translated(-offset).intersected(source.rect());
     if (rect.isEmpty()) return source;
     QImage original = source.copy(rect).convertToFormat(QImage::Format_ARGB32_Premultiplied);
-    QImage processed = operation(original).convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    QImage processed = operation(original, offset + rect.topLeft()).convertToFormat(QImage::Format_ARGB32_Premultiplied);
     if (processed.size() != original.size()) return source;
     // Coverage blending interpolates premultiplied colour and alpha together.
     // The adjustment itself (e.g. Curves) un-premultiplies before colour math.

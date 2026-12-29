@@ -53,6 +53,11 @@
 #include <QFileInfo>
 #include "dialogs/resizedialog.h"
 #include "dialogs/previewdialog.h"
+#include "dialogs/packdialog.h"
+#include "effects/pack/packcommon.h"
+#include <QSet>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include "dialogs/huesaturationdialog.h"
 #include <QSlider>
 #include <QSpinBox>
@@ -3956,6 +3961,198 @@ int main(int argc, char **argv) {
                           Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
         QApplication::sendEvent(&canvas, &wheel);
         CHECK(canvas.zoom() > zoomBefore, "the plain wheel still zooms");
+    }
+
+    // ---------- EXTENDED EFFECTS ----------
+    SECTION("Extended effects: every definition renders and is translated");
+    {
+        const auto &all = Pack::definitions();
+        CHECK(all.size() == 46, "46 extended effects");
+        I18n::setLanguage("en");
+        QFile file(":/translations/en.json");
+        CHECK(file.open(QIODevice::ReadOnly), "English catalogue is embedded");
+        const QVariantMap english = QJsonDocument::fromJson(file.readAll()).object()["strings"].toObject().toVariantMap();
+        const auto translated = [&](const QString &s) {
+            const bool ok = s.isEmpty() || english.contains(s);
+            if (!ok) printf("  untranslated: %s\n", qPrintable(s));
+            return ok;
+        };
+
+        QImage photo(61, 43, QImage::Format_ARGB32_Premultiplied);
+        photo.fill(Qt::transparent);
+        for (int y = 5; y < 38; ++y)
+            for (int x = 6; x < 55; ++x) photo.setPixelColor(x, y, QColor(x * 4, y * 5, (x * y) % 256, x < 20 ? 128 : 255));
+        Pack::Context context;
+        context.clipboard = context.file = photo.copy(0, 0, 30, 30);
+        context.primary = Qt::red;
+        QSet<QString> ids;
+        for (const Pack::Definition &d : all) {
+            const QByteArray name = d.id.toUtf8();
+            ids << d.id;
+            bool words = translated(d.title);
+            for (const Pack::Param &p : d.params) {
+                words &= translated(p.label);
+                for (const QString &c : p.choices) words &= translated(c);
+                if (p.type == Pack::Param::Text) words &= translated(p.value.toString());
+            }
+            CHECK(words, name.constData());
+
+            const QVariantMap defaults = Pack::defaultValues(d, context);
+            const QImage once = Pack::render(d, photo, defaults, context, {3, 2});
+            CHECK(once.size() == photo.size(), (name + " keeps the size").constData());
+            CHECK(once == Pack::render(d, photo, defaults, context, {3, 2}), (name + " is deterministic").constData());
+            // Extremes of every control, one at a time, on ordinary and one-pixel images.
+            bool sizes = true;
+            for (const Pack::Param &p : d.params) {
+                QVector<QVariant> tries;
+                if (p.type == Pack::Param::Int) tries = {p.min, p.max};
+                if (p.type == Pack::Param::Bool) tries = {true, false};
+                if (p.type == Pack::Param::Choice) for (int i = 0; i < p.choices.size(); ++i) tries << i;
+                if (p.type == Pack::Param::Text) tries = {QString(), QString("x"), QString("-5\n0")};
+                for (const QVariant &v : tries) {
+                    QVariantMap values = defaults;
+                    values[p.key] = v;
+                    for (const QSize &size : {photo.size(), QSize(1, 1)})
+                        sizes &= Pack::render(d, photo.copy(QRect(QPoint(20, 20), size)), values, context).size() == size;
+                }
+            }
+            CHECK(sizes, (name + " survives extreme values").constData());
+        }
+        CHECK(ids.size() == int(all.size()), "effect ids are unique");
+    }
+
+    SECTION("Extended effects: results");
+    {
+        Pack::Context context;
+        const auto run = [&](const char *id, const QImage &in, const QVariantMap &changes, const QPoint &origin = {}) {
+            const Pack::Definition &d = *Pack::find(id);
+            QVariantMap values = Pack::defaultValues(d, context);
+            for (auto it = changes.begin(); it != changes.end(); ++it) {
+                if (!values.contains(it.key())) printf("  no such parameter: %s\n", qPrintable(it.key()));
+                values[it.key()] = it.value();
+            }
+            return Pack::render(d, in, values, context, origin).convertToFormat(QImage::Format_ARGB32);
+        };
+        const QImage grey = makeImage(40, 30, QColor(100, 100, 100)).convertToFormat(QImage::Format_ARGB32);
+        QImage square = makeImage(60, 60, Qt::transparent);   // 20..39 is an opaque blue object
+        for (int y = 20; y < 40; ++y) for (int x = 20; x < 40; ++x) square.setPixelColor(x, y, Qt::blue);
+        square = square.convertToFormat(QImage::Format_ARGB32);
+
+        // Neutral settings change nothing.
+        QImage colours(64, 64, QImage::Format_ARGB32);
+        for (int y = 0; y < 64; ++y) for (int x = 0; x < 64; ++x) colours.setPixelColor(x, y, QColor(x * 4, y * 4, 255 - x * 4));
+        for (const char *id : {"combined", "photoAdjustments", "colorBalancePlus", "hueSatPlus"})
+            CHECK(run(id, colours, {}) == colours, id);
+        CHECK(run("complementary", makeImage(2, 2, Qt::red), {}).pixelColor(0, 0) == QColor(Qt::cyan), "complement of red is cyan");
+        CHECK(run("transparency", grey, {{"opacity", 50}}).pixelColor(0, 0).alpha() == 128, "transparency halves alpha");
+        CHECK(run("hueSatPlus", makeImage(2, 2, Qt::blue), {{"range", 1}, {"saturation", -100}}).pixelColor(0, 0) == QColor(Qt::blue),
+              "a colour range leaves other hues alone");
+
+        CHECK(run("flipHorizontal", colours, {}).pixel(0, 5) == colours.pixel(63, 5), "flip horizontal");
+        CHECK(run("flipVertical", colours, {}).pixel(5, 0) == colours.pixel(5, 63), "flip vertical");
+
+        const QImage lined = run("outlineObject", square, {{"width", 3}, {"color", QColor(Qt::red)}});
+        CHECK(lined.pixelColor(18, 30) == QColor(Qt::red), "outline sits outside the object");
+        CHECK(lined.pixelColor(30, 30) == QColor(Qt::blue) && lined.pixelColor(10, 30).alpha() == 0, "outline keeps the object and stays thin");
+        const QImage soft = run("featherObject", square, {{"radius", 6}});
+        CHECK(soft.pixelColor(20, 30).alpha() < 60 && soft.pixelColor(30, 30).alpha() == 255, "feather fades only the edge");
+        const QImage bevelled = run("bevelObject", square, {{"depth", 5}});
+        CHECK(bevelled.pixelColor(21, 30).lightness() > bevelled.pixelColor(38, 30).lightness(), "bevel is lit from the top left");
+        CHECK(run("bevelObject", grey, {}) == grey, "an object filling the layer has no bevel");
+        const QImage shadow = run("dropShadowPlus", square, {{"offsetX", 10}, {"offsetY", 0}, {"radius", 0}, {"opacity", 100}});
+        CHECK(shadow.pixelColor(45, 30) == QColor(Qt::black) && shadow.pixelColor(15, 30).alpha() == 0, "drop shadow is offset");
+
+        CHECK(run("alphaToGray", square, {}).pixelColor(30, 30) == QColor(Qt::white), "opaque becomes white");
+        CHECK(run("alphaToGray", square, {}).pixelColor(0, 0) == QColor(Qt::black), "transparent becomes black");
+        CHECK(run("grayToAlpha", grey, {}).pixelColor(0, 0).alpha() == 100, "grey level becomes alpha");
+        context.clipboard = makeImage(5, 5, QColor(0, 0, 0));
+        CHECK(run("applyAlphaMask", grey, {}).pixelColor(9, 9).alpha() == 0, "a black mask erases");
+        CHECK(run("pasteAlpha", grey, {}) == grey, "an opaque clipboard keeps the alpha");
+        CHECK(run("fillClipboard", grey, {{"mode", 0}}).pixelColor(39, 29) == QColor(Qt::black), "tiling covers the image");
+        CHECK(run("fillClipboard", square, {{"mode", 1}}).pixelColor(30, 30) == QColor(Qt::blue), "filling under keeps the object");
+
+        // Selection effects follow the document selection, whatever the layer offset.
+        context.selection = Selection(100, 100);
+        context.selection.selectRect(QRect(30, 30, 20, 20));
+        const QPoint origin(10, 10);   // the selection is at 20..39 in the image
+        const QImage big = makeImage(60, 60, QColor(200, 200, 200)).convertToFormat(QImage::Format_ARGB32);
+        const QImage ring = run("outlineSelection", big, {{"width", 2}, {"color", QColor(Qt::red)}}, origin);
+        CHECK(ring.pixelColor(20, 30) == QColor(Qt::red) && ring.pixelColor(30, 30) == big.pixelColor(30, 30) &&
+              ring.pixelColor(18, 30) == big.pixelColor(18, 30), "inside outline of the selection");
+        const QImage outer = run("outlineSelection", big, {{"width", 2}, {"position", 0}, {"color", QColor(Qt::red)}}, origin);
+        CHECK(outer.pixelColor(18, 30) == QColor(Qt::red) && outer.pixelColor(21, 30) == big.pixelColor(21, 30), "outside outline of the selection");
+        const QImage faded = run("featherSelection", big, {{"radius", 5}}, origin);
+        CHECK(faded.pixelColor(20, 30).alpha() < 60 && faded.pixelColor(10, 30).alpha() == 255, "feather stays in the selection");
+        for (const char *id : {"bevelSelection", "innerShadowSelection"}) {
+            const QImage r = run(id, big, {}, origin);
+            CHECK(r != big && r.pixelColor(5, 5) == big.pixelColor(5, 5), id);
+        }
+        context.selection = {};
+
+        // Photo.
+        QImage dusty = grey.convertToFormat(QImage::Format_ARGB32);
+        dusty.setPixelColor(12, 12, Qt::white);
+        CHECK(run("removeDust", dusty, {}).pixelColor(12, 12) == QColor(100, 100, 100), "a speck is removed");
+        CHECK(run("removeDust", dusty, {{"kind", 1}}).pixelColor(12, 12) == QColor(Qt::white), "light specks can be kept");
+        CHECK(run("levelHorizon", colours, {}) == colours, "a level line does not rotate");
+        QImage tilted(200, 200, QImage::Format_ARGB32);
+        for (int y = 0; y < 200; ++y) for (int x = 0; x < 200; ++x) tilted.setPixelColor(x, y, y < 80 + x / 5 ? Qt::white : Qt::black);
+        const QImage level = run("levelHorizon", tilted, {{"x1", 0}, {"y1", 400}, {"x2", 1000}, {"y2", 600}});
+        CHECK(level.pixelColor(20, 90).lightness() > 200 && level.pixelColor(180, 90).lightness() > 200 &&
+              level.pixelColor(20, 110).lightness() < 50 && level.pixelColor(180, 110).lightness() < 50, "the marked horizon ends level");
+        context.preview = true;
+        CHECK(run("levelHorizon", colours, {}) != colours, "the guide line shows in the preview only");
+        context.preview = false;
+
+        // Seam carving keeps the busy part and removes the flat part.
+        QImage scene = makeImage(80, 40, QColor(120, 160, 200)).convertToFormat(QImage::Format_ARGB32);
+        for (int y = 0; y < 40; ++y) for (int x = 50; x < 70; ++x) scene.setPixelColor(x, y, (x + y) % 2 ? Qt::black : Qt::red);
+        const QImage carved = run("seamCarving", scene, {{"width", 50}});
+        const auto busy = [](const QImage &im) { int n = 0; for (int x = 0; x < im.width(); ++x) { const QColor c = im.pixelColor(x, 20); n += c == QColor(Qt::black) || c == QColor(Qt::red); } return n; };
+        CHECK(busy(carved) == 20 && carved.pixelColor(39, 20).alpha() == 255 && carved.pixelColor(40, 20).alpha() == 0,
+              "seam carving halves the width and keeps the detail");
+
+        // Dithering: only palette colours, same average.
+        const QImage dots = run("floydSteinberg", makeImage(64, 64, QColor(64, 64, 64)), {});
+        int white = 0, other = 0;
+        for (int y = 0; y < 64; ++y) for (int x = 0; x < 64; ++x) {
+            const QRgb c = dots.pixel(x, y);
+            white += c == 0xffffffffu;
+            other += c != 0xffffffffu && c != 0xff000000u;
+        }
+        CHECK(other == 0 && std::abs(white - 1028) < 60, "dithering keeps the average brightness");
+
+        const QImage board = run("grid", grey, {{"type", 1}, {"cellW", 4}, {"color1", QColor(Qt::red)}});
+        CHECK(board.pixelColor(0, 0) == QColor(Qt::red) && board.pixelColor(4, 0) == QColor(100, 100, 100) &&
+              board.pixelColor(4, 4) == QColor(Qt::red), "checkerboard alternates");
+        const QImage ramp = run("gradients", makeImage(100, 4, Qt::white), {{"color1", QColor(Qt::black)}, {"color2", QColor(Qt::white)}});
+        CHECK(ramp.pixelColor(0, 1).red() < 5 && ramp.pixelColor(99, 1).red() > 250 && std::abs(ramp.pixelColor(50, 1).red() - 128) < 5,
+              "linear gradient spans the image");
+        for (const char *id : {"calendar", "chart", "flames", "dimensions", "polygonStar", "memeMaker", "textFunFactory"})
+            CHECK(run(id, makeImage(200, 150, QColor(90, 90, 90)), {}) != makeImage(200, 150, QColor(90, 90, 90)).convertToFormat(QImage::Format_ARGB32), id);
+    }
+
+    SECTION("Extended effects: dialog");
+    {
+        Pack::Context context;
+        context.primary = QColor(1, 2, 3);
+        for (const Pack::Definition &d : Pack::definitions()) {
+            const QVariantMap defaults = Pack::defaultValues(d, context);
+            PackDialog dlg(d, defaults);
+            bool same = true;
+            const QVariantMap shown = dlg.values();
+            for (const Pack::Param &p : d.params)
+                same &= shown.value(p.key) == defaults.value(p.key);
+            CHECK(same, (d.id.toUtf8() + " dialog shows the defaults").constData());
+        }
+        const Pack::Definition &d = *Pack::find("outlineObject");
+        PackDialog dlg(d, Pack::defaultValues(d, context));
+        int notified = 0;
+        QObject::connect(&dlg, &PackDialog::parametersChanged, [&]() { ++notified; });
+        dlg.setValues({{"width", 9}, {"position", 2}, {"color", QColor(Qt::green)}});
+        CHECK(notified == 1 && dlg.values()["width"].toInt() == 9 && dlg.values()["position"].toInt() == 2 &&
+              dlg.values()["color"].value<QColor>() == QColor(Qt::green), "values can be set together");
+        I18n::setLanguage("fr");
     }
 
     // ---------- RESULT ----------

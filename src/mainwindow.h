@@ -27,6 +27,7 @@ class HistoryPanel;
 class ToolOptionsPanel;
 class PluginManager;
 class PluginEffect;
+namespace Pack { struct Definition; }
 class QMoveEvent;
 class QResizeEvent;
 
@@ -115,6 +116,8 @@ private slots:
     void applyEffect(int effectIndex);
     // Runs an external plugin effect (via the live-preview dialog if it has params).
     void runPluginEffect(PluginEffect *effect);
+    // Runs an extended effect: its dialog, with the result shown live on the canvas.
+    void runPackEffect(const Pack::Definition &effect);
 
     // Adjustments
     void applyAdjustment(int adjustmentIndex);

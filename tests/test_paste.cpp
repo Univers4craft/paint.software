@@ -839,6 +839,51 @@ static void menuIcons() {
     Theme::setScheme(saved);
 }
 
+// Extended effects run from the menu: selection respected, one undo step, repeatable.
+static void extendedEffects() {
+    MainWindow window;
+    auto *canvas = window.findChild<CanvasWidget *>();
+    Document *doc = canvas->document();
+    QImage &image = doc->activeLayer()->image();
+    image.fill(Qt::white);
+    image.setPixelColor(10, 10, Qt::red);
+    const QImage before = image.copy();
+    const auto action = [&](const QString &text) -> QAction * {
+        for (QAction *a : window.findChildren<QAction *>()) if (a->text() == text) return a;
+        return nullptr;
+    };
+    doc->selection().selectRect(QRect(10, 10, 20, 20));
+    QAction *flip = action("Flip Horizontal");
+    CHECK(flip);
+    if (!flip) return;
+    flip->trigger();
+    CHECK(doc->activeLayer()->image().pixelColor(29, 10) == QColor(Qt::red));
+    CHECK(doc->activeLayer()->image().pixelColor(10, 10) == QColor(Qt::white));
+    doc->history().undo();
+    CHECK(doc->activeLayer()->image() == before);
+
+    // Accepting the dialog applies; cancelling leaves the layer alone.
+    QAction *feather = action("Outline Selection...");
+    CHECK(feather);
+    if (!feather) return;
+    for (const bool accept : {false, true}) {
+        QTimer::singleShot(100, &window, [accept]() {
+            auto *dlg = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            CHECK(dlg);
+            if (dlg) accept ? dlg->accept() : dlg->reject();
+        });
+        feather->trigger();
+        CHECK((doc->activeLayer()->image() != before) == accept);
+    }
+    CHECK(doc->activeLayer()->image().pixelColor(50, 50) == QColor(Qt::white));
+    doc->history().undo();
+    CHECK(doc->activeLayer()->image() == before);
+
+    doc->activeLayer()->setLocked(true);
+    flip->trigger();
+    CHECK(doc->activeLayer()->image() == before);
+}
+
 int main(int argc, char **argv) {
     // Real MainWindow integration must never read/write a developer's UI state
     // or autosave recovery files, including when this executable is run alone.
@@ -871,6 +916,7 @@ int main(int argc, char **argv) {
     pendingToolPaste();
     newDocumentUsesClipboardSize();
     menuIcons();
+    extendedEffects();
     std::cout << checks << " paste checks, " << failures << " failures\n";
     return failures ? 1 : 0;
 }

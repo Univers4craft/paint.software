@@ -29,13 +29,21 @@ void AdjustmentPreview::cancel() {
     m_timer.stop();
     if (m_canvas) m_canvas->clearPreviewImage();
 }
+static PlacedOperation placed(ImageOperation operation) {
+    return [operation = std::move(operation)](const QImage &image, const QPoint &) {
+        return operation(image);
+    };
+}
 void AdjustmentPreview::request(ImageOperation operation) {
+    if (operation) request(placed(std::move(operation)));
+}
+void AdjustmentPreview::request(PlacedOperation operation) {
     if (!m_active) return;
     m_pending = std::move(operation);
     if (!m_running && !m_timer.isActive()) m_timer.start();
 }
 AdjustmentPreview::Result AdjustmentPreview::render(const Snapshot &snapshot,
-        const ImageOperation &operation, const std::shared_ptr<std::atomic_bool> &cancelled, bool composite) {
+        const PlacedOperation &operation, const std::shared_ptr<std::atomic_bool> &cancelled, bool composite) {
     Result result;
     auto layers = snapshot.layers;
     for (int index : snapshot.targets) {
@@ -74,6 +82,9 @@ void AdjustmentPreview::start() {
     }));
 }
 bool AdjustmentPreview::commit(const ImageOperation &operation, const QString &description) {
+    return commit(placed(operation), description);
+}
+bool AdjustmentPreview::commit(const PlacedOperation &operation, const QString &description) {
     if (!m_active || !m_document || (m_canvas && m_canvas->document() != m_document)) {
         cancel(); return false;
     }

@@ -929,6 +929,220 @@ void Glyph::draw(MenuIcons::Id id) {
         poly({P(11, 6.5), P(15, 14), P(12, 14)});
         break;
 
+    // ---- Extended effects ----
+    case Id::BlackWhitePlus:
+        both(ink, white); circle(7, 8, 5.5);
+        fill(black); p.drawPie(R(1.5, 2.5, 11, 11), 90 * 16, 180 * 16);
+        plus(13, 13, green, 2);
+        break;
+    case Id::ColorBalancePlus:
+        for (int i = 0; i < 3; ++i) {
+            pen(QList<QColor>{red, green, blue}[i], 1.8);
+            line(1.5, 3 + i * 4, 11, 3 + i * 4);
+            fill(ink); circle(4 + (i * 5) % 8, 3 + i * 4, 1.6);
+        }
+        plus(13, 13, green, 2);
+        break;
+    case Id::CombinedAdjustments:
+        for (int i = 0; i < 4; ++i) {
+            pen(ink, 1.2); line(2.5 + i * 3.7, 1.5, 2.5 + i * 3.7, 14.5);
+            fill(QList<QColor>{red, yellow, green, blue}[i]);
+            circle(2.5 + i * 3.7, 4 + (i * 5) % 9, 1.8);
+        }
+        break;
+    case Id::Transparency:
+        for (int i = 0; i < 16; ++i) { fill((i + i / 4) % 2 ? grey : white); rect(1 + i % 4 * 3.5, 1 + i / 4 * 3.5, 3.5, 3.5); }
+        { QLinearGradient g(1, 0, 15, 0); QColor c = blue; g.setColorAt(0, c); c.setAlpha(0); g.setColorAt(1, c); fill(g); rect(1, 1, 14, 14); }
+        break;
+    case Id::HueSaturationPlus: {
+        QConicalGradient g(P(7.5, 7.5), 0);
+        for (int i = 0; i <= 6; ++i) g.setColorAt(i / 6.0, QColor::fromHsv(i % 6 * 60, 220, 240));
+        fill(g); circle(7.5, 7.5, 6.5);
+        fill(paper); circle(7.5, 7.5, 2.5);
+        plus(13, 13, ink, 2);
+        break;
+    }
+    case Id::Dream:
+        soft(P(8, 8), 8, violet, 0.2);
+        star(P(8, 8), 5, white);
+        break;
+    case Id::OilPaintPlus:
+        pencil(P(2, 14), red, 12);
+        fill(blue); circle(3.5, 4, 2.2);
+        plus(13, 13, green, 2);
+        break;
+    case Id::Pastel:
+        for (int i = 0; i < 3; ++i) { pen(QList<QColor>{red, yellow, blue}[i].lighter(125), 3); line(2.5 + i * 4, 13.5, 5.5 + i * 4, 2.5); }
+        break;
+    case Id::GaussianBlurPlus:
+        soft(P(7, 7), 7, blue);
+        plus(13, 13, green, 2);
+        break;
+    case Id::ColorEffects:
+        fill(red); circle(8, 5, 3.6); fill(green); circle(5, 10.5, 3.6); fill(blue); circle(11, 10.5, 3.6);
+        break;
+    case Id::ComplementaryColors:
+        fill(QColor(240, 140, 40)); p.drawPie(R(1.5, 1.5, 13, 13), 45 * 16, 180 * 16);
+        fill(QColor(40, 120, 220)); p.drawPie(R(1.5, 1.5, 13, 13), 225 * 16, 180 * 16);
+        break;
+    case Id::Fill:
+        both(ink, blue); rect(2, 2, 12, 12);
+        fill(pale); rect(5, 5, 6, 6);
+        break;
+    case Id::FillClipboard:
+        clipboard();
+        p.setPen(Qt::NoPen); p.setBrush(blue); rect(3.5, 5.5, 6, 7);
+        drop();
+        break;
+    case Id::FillFile:
+        folder(); picture(R(5.5, 6.5, 9, 7.5));
+        break;
+    case Id::ApplyAlphaMask:
+        both(ink, black); rect(1.5, 1.5, 13, 13);
+        fill(white); circle(8, 8, 4.5);
+        break;
+    case Id::PasteAlpha:
+        clipboard();
+        both(ink, black); rect(7, 7, 8, 8); fill(white); circle(11, 11, 2.6);
+        break;
+    case Id::AlphaToGray:
+    case Id::GrayToAlpha: {
+        const bool toGray = id == Id::AlphaToGray;
+        both(ink, white); rect(toGray ? 1 : 9.5, 5, 5.5, 6);
+        fill(grey); rect(toGray ? 1.5 : 10, 5.5, 2.5, 2.5); rect(toGray ? 4 : 12.5, 8, 2, 2.5);
+        both(ink, grey); rect(toGray ? 9.5 : 1, 5, 5.5, 6);
+        arrow(P(6, 2.8), P(11, 2.8), blue, 1.2, 3);
+        break;
+    }
+    case Id::BevelObject:
+    case Id::BevelSelection: {
+        const qreal o = 1.5, e = 14.5, i = 4.5, j = 11.5;
+        fill(white); poly({P(o, o), P(e, o), P(j, i), P(i, i), P(i, j), P(o, e)});
+        fill(ink); poly({P(e, e), P(e, o), P(j, i), P(j, j), P(i, j), P(o, e)});
+        fill(blue); rect(i, i, 7, 7);
+        if (id == Id::BevelSelection) ants(R(o, o, 13, 13)); else { pen(ink); rect(o, o, 13, 13); }
+        break;
+    }
+    case Id::FeatherObject:
+        soft(P(8, 8), 7.5, blue, 0.45);
+        break;
+    case Id::FeatherSelectionEdge:
+        soft(P(8, 8), 7.5, green, 0.35); ants(R(1.5, 1.5, 13, 13));
+        break;
+    case Id::InnerShadowObject:
+    case Id::InnerShadowSelection:
+        fill(pale); rect(1.5, 1.5, 13, 13);
+        fill(QColor(0, 0, 0, 130)); poly({P(1.5, 1.5), P(14.5, 1.5), P(14.5, 5), P(5, 5), P(5, 14.5), P(1.5, 14.5)});
+        if (id == Id::InnerShadowSelection) ants(R(1.5, 1.5, 13, 13)); else { pen(ink); rect(1.5, 1.5, 13, 13); }
+        break;
+    case Id::OutlineObject:
+        both(red, pale, 2.4); circle(8, 8, 5.8);
+        break;
+    case Id::OutlineSelection:
+        both(red, pale, 2); rect(3.5, 3.5, 9, 9); ants(R(1, 1, 14, 14));
+        break;
+    case Id::BlurSelectionEdge:
+        soft(P(8, 8), 6, violet, 0.1); ants(R(2.5, 2.5, 11, 11));
+        break;
+    case Id::DropShadowPlus:
+        soft(P(9, 9.5), 6.5, black, 0.5);
+        both(ink, blue); circle(6, 6, 4.5);
+        plus(13, 13, green, 2);
+        break;
+    case Id::LevelHorizon:
+        fill(pale); rect(1, 2, 14, 12);
+        fill(green); poly({P(1, 11), P(15, 6), P(15, 14), P(1, 14)});
+        pen(red, 1.3); line(1, 9, 15, 9);
+        break;
+    case Id::MemeMaker:
+        picture(R(1, 1.5, 14, 13));
+        pen(white, 2.4); line(4, 4, 12, 4); line(4, 12, 12, 12);
+        pen(black, 1); line(4, 4, 12, 4); line(4, 12, 12, 12);
+        break;
+    case Id::PhotoAdjustments:
+        picture(R(1, 1.5, 14, 8));
+        pen(ink, 1.2); line(1.5, 13, 14.5, 13);
+        fill(blue); circle(10, 13, 2);
+        break;
+    case Id::RemoveDust:
+        picture(R(1, 3, 13, 11));
+        cross(11.5, 4.5, red, 2.5);
+        break;
+    case Id::VignettePlus: {
+        QRadialGradient g(P(7, 7), 8);
+        g.setColorAt(0.3, white); g.setColorAt(1, violet.darker(180));
+        frame(g); plus(12.5, 12.5, green, 2);
+        break;
+    }
+    case Id::SharpenClassic:
+        both(ink, blue); poly({P(8, 1.5), P(14.5, 8), P(8, 14.5), P(1.5, 8)});
+        fill(pale); poly({P(8, 1.5), P(8, 14.5), P(1.5, 8)});
+        break;
+    case Id::SharpenLandscape:
+        both(ink, green); poly({P(1, 13.5), P(6, 4), P(9, 9), P(11, 6.5), P(15, 13.5)});
+        fill(yellow); circle(12, 3.5, 2);
+        break;
+    case Id::SeamCarving:
+        picture(R(1.5, 2.5, 13, 11));
+        pen(red, 1.6); curve(P(8, 1), P(4, 6), P(12, 9), P(8, 15));
+        break;
+    case Id::Calendar:
+        both(ink, paper); rect(1.5, 2.5, 13, 12);
+        fill(red); rect(2, 3, 12, 3);
+        fill(ink); for (int i = 0; i < 6; ++i) rect(3.5 + i % 3 * 3.6, 8 + i / 3 * 3, 1.8, 1.6);
+        break;
+    case Id::Flames: {
+        QPainterPath f(P(8, 1));
+        f.cubicTo(P(9, 5), P(14, 7), P(13, 11)); f.cubicTo(P(12, 15.5), P(4, 15.5), P(3, 11));
+        f.cubicTo(P(2.5, 8), P(6, 6), P(8, 1));
+        fill(red); p.drawPath(f);
+        fill(yellow); p.drawEllipse(P(8, 11.5), 2.4, 3);
+        break;
+    }
+    case Id::Chart:
+        fill(blue); rect(3, 8, 3, 6); fill(green); rect(7, 3, 3, 11); fill(yellow); rect(11, 6, 3, 8);
+        pen(ink, 1.2); line(1.5, 1.5, 1.5, 14.5); line(1.5, 14.5, 15, 14.5);
+        break;
+    case Id::Dimensions:
+        pen(ink, 1.2); line(1.5, 3, 1.5, 13); line(14.5, 3, 14.5, 13);
+        arrow(P(8, 8), P(2, 8), blue, 1.3, 3.4); arrow(P(8, 8), P(14, 8), blue, 1.3, 3.4);
+        break;
+    case Id::Gradients: {
+        QLinearGradient g(1, 1, 15, 15);
+        g.setColorAt(0, yellow); g.setColorAt(0.5, red); g.setColorAt(1, blue);
+        frame(g);
+        break;
+    }
+    case Id::GridCheckerboard:
+        for (int i = 0; i < 16; ++i) { fill((i + i / 4) % 2 ? ink : paper); rect(1 + i % 4 * 3.5, 1 + i / 4 * 3.5, 3.5, 3.5); }
+        break;
+    case Id::PolygonStar: {
+        QPolygonF s;
+        for (int i = 0; i < 6; ++i) s << P(8 + 7 * std::sin(i * M_PI / 3), 8 - 7 * std::cos(i * M_PI / 3));
+        both(blue, pale, 1.2); poly(s);
+        star(P(8, 8), 4.5, yellow);
+        break;
+    }
+    case Id::SelectionEffects:
+        ants(R(1.5, 1.5, 11, 11)); star(P(11, 11), 4.5, yellow);
+        break;
+    case Id::EdgeDetectClassic:
+        frame(white); pen(black, 1.2); circle(6.5, 8, 3.2); rect(8, 4.5, 4.5, 6);
+        break;
+    case Id::FloydSteinberg:
+        fill(ink);
+        for (int y = 0; y < 7; ++y)
+            for (int x = 0; x < 7; ++x)
+                if ((x * 5 + y * 3) % 7 >= y) rect(1 + x * 2, 1 + y * 2, 1.5, 1.5);
+        break;
+    case Id::TextEffects:
+        text("T", 13, violet);
+        break;
+    case Id::TextFunFactory:
+        pen(blue, 1.6); p.drawArc(R(2, 9, 12, 10), 30 * 16, 120 * 16);
+        p.translate(0, -2.5); text("A", 11, red);
+        break;
+
     case Id::Plugins:
     case Id::Plugin: puzzle(id == Id::Plugins ? green : blue); break;
     case Id::PluginsFolder:

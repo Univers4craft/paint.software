@@ -17,8 +17,10 @@ public:
     ~AdjustmentPreview() override;
     // Operations must capture worker-safe values, never live document/UI pointers.
     void request(ImageOperation operation);
+    void request(PlacedOperation operation);
     void cancel();
     bool commit(const ImageOperation &operation, const QString &description);
+    bool commit(const PlacedOperation &operation, const QString &description);
 signals:
     void previewReady(const QImage &image);
 private:
@@ -29,13 +31,13 @@ private:
         Selection selection;
     };
     struct Result { std::vector<QImage> images; QImage composite; };
-    static Result render(const Snapshot &, const ImageOperation &, const std::shared_ptr<std::atomic_bool> &, bool composite = true);
+    static Result render(const Snapshot &, const PlacedOperation &, const std::shared_ptr<std::atomic_bool> &, bool composite = true);
     void start();
     QPointer<Document> m_document;
     QPointer<CanvasWidget> m_canvas;
     Snapshot m_snapshot;
     QTimer m_timer;
-    ImageOperation m_pending;
+    PlacedOperation m_pending;
     bool m_running = false;
     bool m_active = true;
     std::shared_ptr<std::atomic_bool> m_cancelled = std::make_shared<std::atomic_bool>(false);

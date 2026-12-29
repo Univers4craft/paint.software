@@ -178,7 +178,8 @@ int Document::addLayer(const QImage &image, const QString &name) {
     return index;
 }
 
-int Document::pasteImage(const QImage &image, const QString &name, bool expandCanvas) {
+int Document::pasteImage(const QImage &image, const QString &name, bool expandCanvas,
+                         const QPoint &position) {
     if (image.isNull()) return -1;
     if (expandCanvas) {
         const int width = qMax(m_width, image.width()), height = qMax(m_height, image.height());
@@ -212,7 +213,8 @@ int Document::pasteImage(const QImage &image, const QString &name, bool expandCa
     }
     QImage pasted(size().expandedTo(image.size()), QImage::Format_ARGB32_Premultiplied);
     pasted.fill(Qt::transparent);
-    { QPainter painter(&pasted); painter.drawImage(0, 0, image); }
+    const QPoint at = QRect(QPoint(), size()).contains(QRect(position, image.size())) ? position : QPoint();
+    { QPainter painter(&pasted); painter.drawImage(at, image); }
     const int index = m_activeLayer + 1;
     auto layer = std::make_shared<Layer>(pasted, name);
     layer->setRetainsOffCanvasPixels(!expandCanvas && image.size().expandedTo(oldSize) != oldSize);
@@ -404,6 +406,17 @@ void Document::moveLayerDirect(int fromIndex, int toIndex) {
 void Document::pushImageEdit(int layerIndex, const QImage &before, const QString &desc) {
     if (auto *l = layerAt(layerIndex)) {
         auto cmd = std::make_unique<ImageEditCommand>(this, layerIndex, before, l->image(), desc);
+        m_history.push(std::move(cmd));
+        m_modified = true;
+        emit documentChanged();
+    }
+}
+
+void Document::pushImageEdit(int layerIndex, const QImage &before, const QString &desc,
+                             const Selection &selectionBefore) {
+    if (auto *l = layerAt(layerIndex)) {
+        auto cmd = std::make_unique<ImageEditCommand>(this, layerIndex, before, l->image(), desc,
+                                                      selectionBefore, m_selection);
         m_history.push(std::move(cmd));
         m_modified = true;
         emit documentChanged();

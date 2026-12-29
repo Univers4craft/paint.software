@@ -17,9 +17,22 @@ void MultiImageEditCommand::redo() { apply(true); }
 ImageEditCommand::ImageEditCommand(Document *doc, int layerIndex, const QImage &before, const QImage &after, const QString &desc)
     : m_doc(doc), m_layerIndex(layerIndex), m_before(before), m_after(after), m_description(desc) {}
 
+ImageEditCommand::ImageEditCommand(Document *doc, int layerIndex, const QImage &before, const QImage &after,
+                                   const QString &desc, const Selection &selectionBefore,
+                                   const Selection &selectionAfter)
+    : m_doc(doc), m_layerIndex(layerIndex), m_before(before), m_after(after), m_description(desc),
+      m_hasSelection(true), m_selectionBefore(selectionBefore), m_selectionAfter(selectionAfter) {}
+
+void ImageEditCommand::restoreSelection(const Selection &selection) {
+    if (!m_hasSelection) return;
+    m_doc->selection() = selection;
+    emit m_doc->selectionChanged();
+}
+
 void ImageEditCommand::undo() {
     if (m_layerIndex >= 0 && m_layerIndex < m_doc->layerCount()) {
         m_doc->layerAt(m_layerIndex)->setImage(m_before);
+        restoreSelection(m_selectionBefore);
         m_doc->notifyContentChanged();
     }
 }
@@ -27,6 +40,7 @@ void ImageEditCommand::undo() {
 void ImageEditCommand::redo() {
     if (m_layerIndex >= 0 && m_layerIndex < m_doc->layerCount()) {
         m_doc->layerAt(m_layerIndex)->setImage(m_after);
+        restoreSelection(m_selectionAfter);
         m_doc->notifyContentChanged();
     }
 }

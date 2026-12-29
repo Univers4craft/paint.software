@@ -795,6 +795,59 @@ static void newDocumentUsesClipboardSize() {
     run(QSize(800, 600));
 }
 
+// Issue #43: copying a selection gives an image the size of the selection, so
+// Paste into New Image makes a 120x80 document, as in Paint.NET. Pasting it
+// back into the same document still puts the pixels where they came from.
+static void copySelectionSize() {
+    for (const char *copySlot : {"copy", "copyMerged", "cut"}) {
+        MainWindow w;
+        auto *canvas = w.findChild<CanvasWidget *>();
+        auto *doc = canvas->document();
+        { QPainter p(&doc->activeLayer()->image()); p.fillRect(200, 150, 120, 80, Qt::red); }
+        doc->selection().selectRect(QRect(200, 150, 120, 80));
+        invoke(w, copySlot);
+        const QImage clip = QApplication::clipboard()->image();
+        CHECK(clip.size() == QSize(120, 80));
+        CHECK(clip.pixelColor(0, 0) == QColor(Qt::red));
+        CHECK(clip.pixelColor(119, 79) == QColor(Qt::red));
+
+        noPrompt(w, "paste");
+        CHECK(doc->layerCount() == 2);
+        CHECK(doc->activeLayer()->image().pixelColor(200, 150) == QColor(Qt::red));
+        CHECK(doc->activeLayer()->image().pixelColor(319, 229) == QColor(Qt::red));
+        CHECK(doc->activeLayer()->image().pixelColor(0, 0).alpha() == 0);
+
+        noPrompt(w, "pasteIntoNewImage");
+        CHECK(canvas->document() != doc);
+        CHECK(canvas->document()->size() == QSize(120, 80));
+    }
+    // An image copied elsewhere still lands at the top-left corner.
+    MainWindow w;
+    auto *doc = w.findChild<CanvasWidget *>()->document();
+    QApplication::clipboard()->setImage(fixture(40, 30));
+    noPrompt(w, "paste");
+    CHECK(doc->activeLayer()->image().pixelColor(39, 29) == QColor(Qt::red));
+}
+
+// Issue #44: undoing a move of selected pixels moves the selection back too.
+static void undoMoveRestoresSelection() {
+    MainWindow w;
+    auto *canvas = w.findChild<CanvasWidget *>();
+    auto *doc = canvas->document();
+    const QImage image = fixture(400, 300);
+    QApplication::clipboard()->setImage(image);
+    noPrompt(w, "paste");
+    doc->selection().selectRect(QRect(50, 40, 30, 20));
+    drag(canvas, QPoint(60, 50), QPoint(70, 60));
+    CHECK(doc->selection().boundingRect() == QRect(120, 100, 30, 20));
+    doc->history().undo();
+    CHECK(doc->activeLayer()->image().pixelColor(60, 50) == image.pixelColor(60, 50));
+    CHECK(doc->activeLayer()->image().pixelColor(130, 110).alpha() == image.pixelColor(130, 110).alpha());
+    CHECK(doc->selection().boundingRect() == QRect(50, 40, 30, 20));
+    doc->history().redo();
+    CHECK(doc->selection().boundingRect() == QRect(120, 100, 30, 20));
+}
+
 int main(int argc, char **argv) {
     // Real MainWindow integration must never read/write a developer's UI state
     // or autosave recovery files, including when this executable is run alone.
@@ -826,6 +879,8 @@ int main(int argc, char **argv) {
     typingTextPaste();
     pendingToolPaste();
     newDocumentUsesClipboardSize();
+    copySelectionSize();
+    undoMoveRestoresSelection();
     std::cout << checks << " paste checks, " << failures << " failures\n";
     return failures ? 1 : 0;
 }

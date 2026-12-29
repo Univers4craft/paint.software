@@ -35,7 +35,10 @@ public:
     int addLayer(const QString &name = QString());
     int addLayer(const QImage &image, const QString &name = QString());
     // One undoable clipboard paste; canvas growth does not resample artwork.
-    int pasteImage(const QImage &image, const QString &name, bool expandCanvas);
+    // position: where the image's top-left goes on the canvas. It is used only
+    // when the whole image fits there, otherwise the image goes at (0, 0).
+    int pasteImage(const QImage &image, const QString &name, bool expandCanvas,
+                   const QPoint &position = QPoint());
     void removeLayer(int index);
     void moveLayer(int fromIndex, int toIndex);
     void duplicateLayer(int index);
@@ -76,6 +79,9 @@ public:
     // History
     HistoryManager &history() { return m_history; }
     void pushImageEdit(int layerIndex, const QImage &before, const QString &desc);
+    // Same, for edits that also moved the selection: undo restores selectionBefore.
+    void pushImageEdit(int layerIndex, const QImage &before, const QString &desc,
+                       const Selection &selectionBefore);
     // Emitted by history commands so the canvas and panels refresh after undo/redo.
     void notifyContentChanged() { emit documentChanged(); emit layersChanged(); }
 

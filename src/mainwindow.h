@@ -10,6 +10,7 @@
 #include <QActionGroup>
 #include <QProgressBar>
 #include <QTimer>
+#include <QImage>
 #include <QStringList>
 #include <QMap>
 #include <QVector>
@@ -126,6 +127,13 @@ private slots:
     void updateImageThumbnail();
 
 private:
+    // Copy/Cut put the selection's bounding box on the clipboard; its document
+    // position is kept so a paste of that same image lands where it came from.
+    void setCopiedImage(const QImage &image, const QPoint &origin);
+    QPoint copiedOrigin(const QImage &clipboard) const;
+    QImage m_copiedImage;
+    QPoint m_copiedOrigin;
+
     QWidget *createCanvasArea();   // canvas + scrollbars (issue #34)
     void createMenus();
     // Loads external effect plugins and fills the Effects ▸ Plugins submenu.

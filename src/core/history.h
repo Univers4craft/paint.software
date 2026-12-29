@@ -35,15 +35,24 @@ private:
 class ImageEditCommand : public HistoryCommand {
 public:
     ImageEditCommand(Document *doc, int layerIndex, const QImage &before, const QImage &after, const QString &desc);
+    // Also restores the selection on undo/redo. Moving, resizing or rotating
+    // selected pixels moves the selection with them, so undoing must put both
+    // back (Paint.NET, issue #44).
+    ImageEditCommand(Document *doc, int layerIndex, const QImage &before, const QImage &after, const QString &desc,
+                     const Selection &selectionBefore, const Selection &selectionAfter);
     void undo() override;
     void redo() override;
     QString description() const override { return m_description; }
 private:
+    void restoreSelection(const Selection &selection);
     Document *m_doc;
     int m_layerIndex;
     QImage m_before;
     QImage m_after;
     QString m_description;
+    bool m_hasSelection = false;
+    Selection m_selectionBefore;
+    Selection m_selectionAfter;
 };
 
 // Nondestructive positioning for layers with retained off-canvas pixels.

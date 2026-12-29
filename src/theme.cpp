@@ -82,9 +82,11 @@ const char *kLight = R"(
     QMenuBar::item:selected { background-color: #cde4fa; }
     QMenuBar::item:pressed { background-color: #b6d8f5; }
     QMenu { background-color: #ffffff; color: #1f1f1f; border: 1px solid #c8c8c8; }
-    QMenu::item { padding: 5px 26px 5px 26px; }
+    QMenu::item { padding: 5px 26px 5px 14px; }
+    QMenu::icon { left: 8px; }
     QMenu::item:selected { background-color: #cde4fa; }
     QMenu::item:disabled { color: #a0a0a0; }
+    QMenu::icon:checked { background-color: #cde4fa; border: 1px solid #6aa5dc; border-radius: 2px; }
     QMenu::separator { height: 1px; background: #e0e0e0; margin: 3px 6px; }
 
     QToolBar#FixedToolbar { background-color: #f0f0f0; border-bottom: 1px solid #dcdcdc; spacing: 1px; padding: 1px 2px; min-height: 26px; }
@@ -166,9 +168,11 @@ const char *kDark = R"(
     QMenuBar::item:selected { background-color: #3f5f7f; }
     QMenuBar::item:pressed { background-color: #2d6ba3; }
     QMenu { background-color: #333333; color: #f0f0f0; border: 1px solid #4a4a4a; }
-    QMenu::item { padding: 5px 26px 5px 26px; }
+    QMenu::item { padding: 5px 26px 5px 14px; }
+    QMenu::icon { left: 8px; }
     QMenu::item:selected { background-color: #2d6ba3; }
     QMenu::item:disabled { color: #7a7a7a; }
+    QMenu::icon:checked { background-color: #2d6ba3; border: 1px solid #6aa5dc; border-radius: 2px; }
     QMenu::separator { height: 1px; background: #4a4a4a; margin: 3px 6px; }
 
     QToolBar#FixedToolbar { background-color: #2b2b2b; border-bottom: 1px solid #1e1e1e; spacing: 1px; padding: 1px 2px; min-height: 26px; }

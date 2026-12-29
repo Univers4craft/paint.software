@@ -68,6 +68,18 @@ private:
     // Widget-space position of a handle for the current edit rect (incl. rotation).
     QPointF handleWidget(Handle h, const CanvasWidget &canvas) const;
 
+    // Pixel-grid snapping, active while the grid is visible. An outline of odd
+    // width is only crisp when centred on a pixel, so its box snaps to pixel
+    // centres; every other shape snaps to the grid lines.
+    double snapOffset() const;
+    QPointF snapped(const QPointF &p) const;
+    // Keeps a snapped box crisp when the outline width or fill mode changes.
+    void realign();
+
+    // Paints the shape as it is rasterised into the layer, in document coordinates.
+    void renderShape(QPainter &painter, const CanvasWidget &canvas,
+                     const QRectF &rect, double angle) const;
+
     void resizeTo(Handle h, const QPointF &canvasPos, Qt::KeyboardModifiers mods);
     void paintShape(QPainter &painter, const QColor &primary, const QColor &secondary,
                     const QRectF &rect) const;
@@ -84,6 +96,7 @@ private:
     // The live shape (Editing state): an axis-aligned bounding rect + rotation.
     QRectF m_rect;
     double m_angle = 0.0;          // degrees, clockwise, about the rect centre
+    double m_boxOffset = -1.0;     // snapOffset() m_rect was snapped with, or -1
     Handle m_activeHandle = Handle::None;
     QPointF m_pressCanvas;         // mouse-down position, for moving
     QRectF m_rectAtPress;          // rect snapshot at mouse-down, for moving

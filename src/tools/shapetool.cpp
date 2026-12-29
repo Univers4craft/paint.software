@@ -38,8 +38,8 @@ void ShapeTool::mousePressEvent(const QPointF &canvasPos, QMouseEvent *event, Ca
     m_state = State::Dragging;
     m_activeHandle = Handle::None;
     m_angle = 0.0;
-    m_startPos = canvasPos;
-    m_currentPos = canvasPos;
+    m_startPos = canvas.pixelGridVisible() ? snapped(canvasPos) : canvasPos;
+    m_currentPos = m_startPos;
     m_modifiers = event->modifiers();
     m_beforeImage = layer->image().copy();
     m_useRight = (event->button() == Qt::RightButton);
@@ -47,8 +47,9 @@ void ShapeTool::mousePressEvent(const QPointF &canvasPos, QMouseEvent *event, Ca
 }
 
 void ShapeTool::mouseMoveEvent(const QPointF &canvasPos, QMouseEvent *event, CanvasWidget &canvas) {
+    const bool snap = canvas.pixelGridVisible();
     if (m_state == State::Dragging) {
-        m_currentPos = canvasPos;
+        m_currentPos = snap ? snapped(canvasPos) : canvasPos;
         m_modifiers = event->modifiers();
         canvas.update();
         return;
@@ -57,6 +58,8 @@ void ShapeTool::mouseMoveEvent(const QPointF &canvasPos, QMouseEvent *event, Can
 
     if (m_activeHandle == Handle::Move) {
         m_rect = m_rectAtPress.translated(canvasPos - m_pressCanvas);
+        if (snap) m_rect.moveTopLeft(snapped(m_rect.topLeft()));
+        m_boxOffset = snap ? snapOffset() : -1.0;
     } else if (m_activeHandle == Handle::Rotate) {
         const QPointF c = m_rect.center();
         double deg = std::atan2(canvasPos.y() - c.y(), canvasPos.x() - c.x()) * 180.0 / M_PI + 90.0;
@@ -65,6 +68,10 @@ void ShapeTool::mouseMoveEvent(const QPointF &canvasPos, QMouseEvent *event, Can
         m_angle = deg;
     } else {
         resizeTo(m_activeHandle, canvasPos, event->modifiers());
+        // The edges of a rotated box do not run along the grid.
+        const bool snapBox = snap && qFuzzyIsNull(m_angle);
+        if (snapBox) m_rect = QRectF(snapped(m_rect.topLeft()), snapped(m_rect.bottomRight()));
+        m_boxOffset = snapBox ? snapOffset() : -1.0;
     }
     canvas.update();
 }
@@ -75,6 +82,7 @@ void ShapeTool::mouseReleaseEvent(const QPointF &canvasPos, QMouseEvent *, Canva
         // A zero-size drag (a plain click) is not a shape; drop back to Idle.
         if (r.width() < kMinSize || r.height() < kMinSize) { m_state = State::Idle; return; }
         m_rect = r;
+        m_boxOffset = canvas.pixelGridVisible() ? snapOffset() : -1.0;
         m_angle = 0.0;
         m_state = State::Editing;   // show the nubs for editing
         canvas.update();
@@ -137,6 +145,22 @@ void ShapeTool::deactivate(CanvasWidget &canvas) {
 // ---------------------------------------------------------------------------
 // Geometry helpers
 // ---------------------------------------------------------------------------
+
+double ShapeTool::snapOffset() const {
+    return (m_shapeFill != ShapeFill::Filled && qRound(double(m_brushSize)) % 2 == 1) ? 0.5 : 0.0;
+}
+
+QPointF ShapeTool::snapped(const QPointF &p) const {
+    const double o = snapOffset();
+    return QPointF(std::floor(p.x() - o + 0.5) + o, std::floor(p.y() - o + 0.5) + o);
+}
+
+void ShapeTool::realign() {
+    if (m_state != State::Editing || m_boxOffset < 0) return;
+    const double shift = snapOffset() - m_boxOffset;
+    m_rect.translate(shift, shift);
+    m_boxOffset = snapOffset();
+}
 
 QRectF ShapeTool::effectiveRect() const {
     double dx = m_currentPos.x() - m_startPos.x();
@@ -272,21 +296,27 @@ void ShapeTool::paintShape(QPainter &painter, const QColor &primary, const QColo
     painter.drawPath(shapePath(rect));
 }
 
+void ShapeTool::renderShape(QPainter &painter, const CanvasWidget &canvas,
+                            const QRectF &rect, double angle) const {
+    auto *doc = canvas.document();
+    if (m_antialiased) painter.setRenderHint(QPainter::Antialiasing);
+    painter.setOpacity(m_opacity / 100.0);
+    painter.setWorldTransform(rotationTransform(rect, angle), true);
+    const QColor primary = m_useRight ? doc->secondaryColor() : doc->primaryColor();
+    const QColor secondary = m_useRight ? doc->primaryColor() : doc->secondaryColor();
+    paintShape(painter, primary, secondary, rect);
+}
+
 void ShapeTool::commit(CanvasWidget &canvas) {
+    realign();
     auto *doc = canvas.document();
     auto *layer = doc ? doc->activeLayer() : nullptr;
     if (!layer || m_beforeImage.isNull()) { m_state = State::Idle; return; }
 
     layer->setImage(m_beforeImage.copy());
     QPainter painter(&layer->image());
-    if (m_antialiased) painter.setRenderHint(QPainter::Antialiasing);
     clipToSelection(painter, doc);
-    painter.setOpacity(m_opacity / 100.0);
-    painter.setWorldTransform(rotationTransform(m_rect, m_angle), true);
-
-    const QColor primary = m_useRight ? doc->secondaryColor() : doc->primaryColor();
-    const QColor secondary = m_useRight ? doc->primaryColor() : doc->secondaryColor();
-    paintShape(painter, primary, secondary, m_rect);
+    renderShape(painter, canvas, m_rect, m_angle);
     painter.end();
 
     doc->pushImageEdit(doc->activeLayerIndex(), m_beforeImage, "Shape");
@@ -297,29 +327,48 @@ void ShapeTool::commit(CanvasWidget &canvas) {
 
 void ShapeTool::drawOverlay(QPainter &painter, const CanvasWidget &canvas) {
     if (m_state == State::Idle) return;
+    realign();
 
     const QRectF rect = (m_state == State::Dragging) ? effectiveRect() : m_rect;
     const double angle = (m_state == State::Dragging) ? 0.0 : m_angle;
     if (rect.width() < kMinSize || rect.height() < kMinSize) return;
 
-    auto *doc = canvas.document();
-    const QColor primary = m_useRight ? doc->secondaryColor() : doc->primaryColor();
-    const QColor secondary = m_useRight ? doc->primaryColor() : doc->secondaryColor();
+    if (canvas.pixelGridVisible()) {
+        // With the pixel grid on, preview the actual pixels the shape will produce.
+        const QRect area = canvas.visibleDocumentRect();
+        if (!area.isEmpty()) {
+            QImage pixels(area.size(), QImage::Format_ARGB32_Premultiplied);
+            pixels.fill(Qt::transparent);
+            QPainter p(&pixels);
+            p.translate(-area.topLeft());
+            renderShape(p, canvas, rect, angle);
+            p.end();
+            painter.save();
+            painter.setRenderHint(QPainter::SmoothPixmapTransform, false);
+            painter.drawImage(QRectF(canvas.canvasToWidget(area.topLeft()),
+                                     QSizeF(area.size()) * canvas.zoom()), pixels);
+            painter.restore();
+        }
+    } else {
+        auto *doc = canvas.document();
+        const QColor primary = m_useRight ? doc->secondaryColor() : doc->primaryColor();
+        const QColor secondary = m_useRight ? doc->primaryColor() : doc->secondaryColor();
 
-    // Build the canvas→widget affine, then compose rotation-about-centre on top, so
-    // a path built in canvas coords renders rotated and zoomed in widget space —
-    // and the pen width scales with the zoom, matching the committed raster.
-    const double z = canvas.zoom();
-    const QPointF b = canvas.canvasToWidget(QPointF(0, 0));
-    const QTransform toWidget(z, 0, 0, z, b.x(), b.y());
-    const QTransform full = rotationTransform(rect, angle) * toWidget;
+        // Build the canvas→widget affine, then compose rotation-about-centre on top, so
+        // a path built in canvas coords renders rotated and zoomed in widget space —
+        // and the pen width scales with the zoom, matching the committed raster.
+        const double z = canvas.zoom();
+        const QPointF b = canvas.canvasToWidget(QPointF(0, 0));
+        const QTransform toWidget(z, 0, 0, z, b.x(), b.y());
+        const QTransform full = rotationTransform(rect, angle) * toWidget;
 
-    painter.save();
-    painter.setRenderHint(QPainter::Antialiasing);
-    painter.setOpacity(m_opacity / 100.0);
-    painter.setTransform(full);
-    paintShape(painter, primary, secondary, rect);
-    painter.restore();
+        painter.save();
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setOpacity(m_opacity / 100.0);
+        painter.setTransform(full);
+        paintShape(painter, primary, secondary, rect);
+        painter.restore();
+    }
 
     if (m_state != State::Editing) return;
 

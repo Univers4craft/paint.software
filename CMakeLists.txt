@@ -102,6 +102,12 @@ set(EFFECTS_SOURCES
     src/effects/outlineeffect.cpp
     src/effects/morphologyeffect.cpp
     src/effects/dropshadoweffect.cpp
+    src/effects/pack/packcommon.cpp
+    src/effects/pack/packadjust.cpp
+    src/effects/pack/packartistic.cpp
+    src/effects/pack/packobject.cpp
+    src/effects/pack/packphoto.cpp
+    src/effects/pack/packrender.cpp
 )
 
 set(ADJUSTMENTS_SOURCES
@@ -132,6 +138,7 @@ set(DIALOGS_SOURCES
     src/dialogs/curvesdialog.cpp
     src/dialogs/settingsdialog.cpp
     src/dialogs/previewdialog.cpp
+    src/dialogs/packdialog.cpp
     src/dialogs/saveconfigdialog.cpp
 )
 
@@ -144,6 +151,7 @@ set(MAIN_SOURCES
     src/main.cpp
     src/mainwindow.cpp
     src/toolicons.cpp
+    src/menuicons.cpp
     src/i18n.cpp
     src/theme.cpp
     src/dockdropoverlay.cpp
@@ -197,6 +205,7 @@ set(NONMAIN_SOURCES
     ${DIALOGS_SOURCES}
     ${PLUGINS_SOURCES}
     src/toolicons.cpp
+    src/menuicons.cpp
     src/i18n.cpp
     src/theme.cpp
     ${RESOURCES}

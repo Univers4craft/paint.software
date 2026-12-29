@@ -20,9 +20,13 @@
 #include <QCheckBox>
 #include <QDockWidget>
 #include <QSpinBox>
+#include <QMenu>
+#include <QMenuBar>
+#include <functional>
 #include "dialogs/pastedialog.h"
 #include "dialogs/settingsdialog.h"
 #include "theme.h"
+#include "menuicons.h"
 #include <iostream>
 #include "mainwindow.h"
 #include "canvas/canvaswidget.h"
@@ -795,6 +799,91 @@ static void newDocumentUsesClipboardSize() {
     run(QSize(800, 600));
 }
 
+// Every entry of the menu bar has an icon, no two commands in a menu share one,
+// and the icons are repainted when the colour scheme changes.
+static void menuIcons() {
+    const Theme::Scheme saved = Theme::scheme();
+    Theme::setScheme(Theme::Scheme::Light);
+    MainWindow window;
+    int entries = 0;
+    QImage saveLight;
+    QAction *save = nullptr;
+    std::function<void(QMenu *, const QString &)> visit = [&](QMenu *menu, const QString &where) {
+        QList<QImage> seen;
+        for (QAction *action : menu->actions()) {
+            if (action->isSeparator()) continue;
+            ++entries;
+            const QString name = where + " > " + action->text();
+            const QImage image = action->icon().pixmap(16, 16).toImage().convertToFormat(QImage::Format_ARGB32);
+            QImage blank(image.size(), QImage::Format_ARGB32);
+            blank.fill(Qt::transparent);
+            const bool hasIcon = !image.isNull() && image != blank && action->isIconVisibleInMenu();
+            if (!hasIcon) std::cerr << "No menu icon: " << qPrintable(name) << '\n';
+            CHECK(hasIcon);
+            // Loaded plugins all share the plugin icon.
+            const bool distinct = where.endsWith("Plugins") || !seen.contains(image);
+            if (!distinct) std::cerr << "Duplicate menu icon: " << qPrintable(name) << '\n';
+            CHECK(distinct);
+            seen << image;
+            if (action->shortcut() == QKeySequence(QKeySequence::Save)) { save = action; saveLight = image; }
+            if (action->menu()) visit(action->menu(), name);
+        }
+    };
+    for (QAction *top : window.menuBar()->actions())
+        if (top->menu()) visit(top->menu(), top->text());
+    CHECK(entries > 100);
+
+    Theme::setScheme(Theme::Scheme::Dark);
+    MenuIcons::refresh(window.menuBar());
+    CHECK(save && save->icon().pixmap(16, 16).toImage().convertToFormat(QImage::Format_ARGB32) != saveLight);
+    Theme::setScheme(saved);
+}
+
+// Extended effects run from the menu: selection respected, one undo step, repeatable.
+static void extendedEffects() {
+    MainWindow window;
+    auto *canvas = window.findChild<CanvasWidget *>();
+    Document *doc = canvas->document();
+    QImage &image = doc->activeLayer()->image();
+    image.fill(Qt::white);
+    image.setPixelColor(10, 10, Qt::red);
+    const QImage before = image.copy();
+    const auto action = [&](const QString &text) -> QAction * {
+        for (QAction *a : window.findChildren<QAction *>()) if (a->text() == text) return a;
+        return nullptr;
+    };
+    doc->selection().selectRect(QRect(10, 10, 20, 20));
+    QAction *flip = action("Flip Horizontal");
+    CHECK(flip);
+    if (!flip) return;
+    flip->trigger();
+    CHECK(doc->activeLayer()->image().pixelColor(29, 10) == QColor(Qt::red));
+    CHECK(doc->activeLayer()->image().pixelColor(10, 10) == QColor(Qt::white));
+    doc->history().undo();
+    CHECK(doc->activeLayer()->image() == before);
+
+    // Accepting the dialog applies; cancelling leaves the layer alone.
+    QAction *feather = action("Outline Selection...");
+    CHECK(feather);
+    if (!feather) return;
+    for (const bool accept : {false, true}) {
+        QTimer::singleShot(100, &window, [accept]() {
+            auto *dlg = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            CHECK(dlg);
+            if (dlg) accept ? dlg->accept() : dlg->reject();
+        });
+        feather->trigger();
+        CHECK((doc->activeLayer()->image() != before) == accept);
+    }
+    CHECK(doc->activeLayer()->image().pixelColor(50, 50) == QColor(Qt::white));
+    doc->history().undo();
+    CHECK(doc->activeLayer()->image() == before);
+
+    doc->activeLayer()->setLocked(true);
+    flip->trigger();
+    CHECK(doc->activeLayer()->image() == before);
+}
+
 int main(int argc, char **argv) {
     // Real MainWindow integration must never read/write a developer's UI state
     // or autosave recovery files, including when this executable is run alone.
@@ -826,6 +915,8 @@ int main(int argc, char **argv) {
     typingTextPaste();
     pendingToolPaste();
     newDocumentUsesClipboardSize();
+    menuIcons();
+    extendedEffects();
     std::cout << checks << " paste checks, " << failures << " failures\n";
     return failures ? 1 : 0;
 }

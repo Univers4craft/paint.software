@@ -2,6 +2,7 @@
 #include "tool.h"
 #include <QPolygonF>
 #include <QImage>
+#include <QPainterPath>
 
 class LassoTool : public Tool {
 public:
@@ -15,6 +16,7 @@ public:
     void drawOverlay(QPainter &painter, const CanvasWidget &canvas) override;
 
 private:
+    QPainterPath closedPath() const;
     bool m_selecting = false;
     QPolygonF m_lasso;
     // Captured at press: the modifier state can change before release.

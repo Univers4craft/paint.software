@@ -1846,6 +1846,58 @@ int main(int argc, char **argv) {
             QMouseEvent r = releaseEv(QPointF(10,10)); lasso.mouseReleaseEvent(QPointF(10,10), &r, canvas);
             CHECK(doc.selection().hasSelection(), "Lasso creates a selection");
         }
+        // Pixel grid on: the live preview is the outline of what gets selected,
+        // so sub-pixel cursor moves inside the same pixels do not change it.
+        {
+            auto preview = [](Tool &tool, bool grid, QPointF from, QPointF to) {
+                Document doc(64,64); CanvasWidget canvas; canvas.resize(640,640); canvas.setDocument(&doc);
+                canvas.setZoom(8.0); canvas.setPan(QPointF(0,0)); canvas.setShowGrid(grid);
+                QMouseEvent e = pressEv(from); tool.mousePressEvent(from, &e, canvas);
+                QMouseEvent m = moveEv(to); tool.mouseMoveEvent(to, &m, canvas);
+                QImage img(640,640,QImage::Format_ARGB32); img.fill(Qt::gray);
+                { QPainter p(&img); tool.drawOverlay(p, canvas); }
+                QMouseEvent r = releaseEv(to); tool.mouseReleaseEvent(to, &r, canvas);
+                QImage committed(640,640,QImage::Format_ARGB32); committed.fill(Qt::gray);
+                { QPainter p(&committed); canvas.drawMarchingOutline(p, doc.selection().outline()); }
+                return std::make_pair(img, committed);
+            };
+            for (SelectionShape shape : {SelectionShape::Rectangle, SelectionShape::Ellipse}) {
+                SelectionTool tool(shape);
+                const auto a = preview(tool, true, QPointF(10.2,10.3), QPointF(40.1,30.2));
+                const auto b = preview(tool, true, QPointF(10.8,10.7), QPointF(40.9,30.8));
+                const auto back = preview(tool, true, QPointF(40.9,30.8), QPointF(10.2,10.3));
+                const auto off = preview(tool, false, QPointF(10.2,10.3), QPointF(40.1,30.2));
+                CHECK(a.first == b.first, "Grid on: selection preview snaps to pixels");
+                CHECK(a.first == a.second, "Grid on: preview matches the committed selection");
+                CHECK(back.first == back.second, "Grid on: backwards drag preview matches too");
+                CHECK(off.first != off.second, "Grid off: preview follows the cursor");
+            }
+        }
+        // Lasso preview with the grid on includes the pixel-stepped outline
+        {
+            Document doc(64,64); CanvasWidget canvas; canvas.resize(640,640); canvas.setDocument(&doc);
+            canvas.setZoom(8.0); canvas.setPan(QPointF(0,0));
+            LassoTool lasso;
+            QMouseEvent e = pressEv(QPointF(10.6,10.6)); lasso.mousePressEvent(QPointF(10.6,10.6), &e, canvas);
+            for (QPointF p : {QPointF(40.6,10.6), QPointF(40.6,40.6), QPointF(10.6,40.6)}) {
+                QMouseEvent m = moveEv(p); lasso.mouseMoveEvent(p, &m, canvas);
+            }
+            auto draw = [&]() {
+                QImage img(640,640,QImage::Format_ARGB32); img.fill(Qt::gray);
+                { QPainter p(&img); lasso.drawOverlay(p, canvas); }
+                return img;
+            };
+            // Right edge: raw line at x = 40.6, selected pixels end at x = 41.
+            const int edgeX = canvas.rulerSize() + 41 * 8, midY = canvas.rulerSize() + 25 * 8;
+            auto edgeDrawn = [&](const QImage &img) {
+                for (int x = edgeX - 1; x <= edgeX; ++x)
+                    if (img.pixelColor(x, midY) != QColor(Qt::gray)) return true;
+                return false;
+            };
+            CHECK(!edgeDrawn(draw()), "Grid off: lasso preview is the raw trail");
+            canvas.setShowGrid(true);
+            CHECK(edgeDrawn(draw()), "Grid on: lasso preview snaps to pixel edges");
+        }
         // Magic wand (contiguous region of same colour)
         {
             Document doc(64,64); doc.activeLayer()->clear(Qt::white);

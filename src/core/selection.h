@@ -43,6 +43,8 @@ public:
 
     const QImage &mask() const { return m_mask; }
     QRegion region() const;
+    // Perimeter of region(), stepping along pixel edges.
+    QPainterPath outline() const;
     QRect boundingRect() const;
 
     void clear();

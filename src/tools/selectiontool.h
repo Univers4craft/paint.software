@@ -32,6 +32,10 @@ public:
     void setConstraintH(double v) { m_ch = qMax(1.0, v); }
 
 private:
+    // The pixels the current drag selects. Too small a drag is a plain click,
+    // which deselects instead (isClick).
+    QRect pixelRect() const;
+    static bool isClick(const QRect &rect) { return rect.width() < 2 && rect.height() < 2; }
     QPointF applyConstraint(const QPointF &start, const QPointF &current) const;
 
     SelectionShape m_shape;

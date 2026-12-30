@@ -278,7 +278,7 @@ void CanvasWidget::paintEvent(QPaintEvent *) {
     painter.drawImage(canvasRect, m_previewImage.isNull() ? m_cachedRender : m_previewImage);
 
     // Grid at high zoom
-    if (m_showGrid && m_zoom >= 4.0) {
+    if (pixelGridVisible()) {
         painter.setPen(QPen(QColor(0, 0, 0, 40), 1));
         double startX = m_pan.x() + rs;
         double startY = m_pan.y() + rs;
@@ -451,12 +451,21 @@ void CanvasWidget::drawSelectionMarching(QPainter &painter) {
     // Rebuilding it on every paint scans the full canvas and simplifies thousands
     // of scanline rectangles, overwhelming otherwise-local brush updates.
     if (m_selectionOutlineKey != sel.mask().cacheKey()) {
-        QPainterPath path;
-        path.addRegion(sel.region());
-        m_selectionOutline = path.simplified();
+        m_selectionOutline = sel.outline();
         m_selectionOutlineKey = sel.mask().cacheKey();
     }
-    if (m_selectionOutline.isEmpty()) return;
+    drawMarchingOutline(painter, m_selectionOutline);
+}
+
+QRect CanvasWidget::visibleDocumentRect() const {
+    if (!m_document) return QRect();
+    const QRectF view(widgetToCanvas(QPointF(0, 0)), widgetToCanvas(QPointF(width(), height())));
+    return view.toAlignedRect().adjusted(-2, -2, 2, 2)
+        .intersected(QRect(0, 0, m_document->width(), m_document->height()));
+}
+
+void CanvasWidget::drawMarchingOutline(QPainter &painter, const QPainterPath &outline) const {
+    if (outline.isEmpty()) return;
 
     painter.save();
     int rs = m_showRulers ? 20 : 0;
@@ -470,15 +479,11 @@ void CanvasWidget::drawSelectionMarching(QPainter &painter) {
     pen2.setDashPattern(dashPattern);
     pen2.setDashOffset(m_marchingOffset);
 
-    // Build ONE outline for the whole region. Adding each region rect as its own
-    // subpath and stroking it outlined every internal scanline rectangle, which
-    // filled non-rectangular selections (ellipse, lasso) with static instead of
-    // just tracing the perimeter (issue #15). simplified() merges the rects so
-    // only the true boundary is stroked.
+    painter.setBrush(Qt::NoBrush);
     painter.setPen(pen1);
-    painter.drawPath(m_selectionOutline);
+    painter.drawPath(outline);
     painter.setPen(pen2);
-    painter.drawPath(m_selectionOutline);
+    painter.drawPath(outline);
     painter.restore();
 }
 

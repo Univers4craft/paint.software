@@ -40,6 +40,10 @@ QPointF SelectionTool::applyConstraint(const QPointF &start, const QPointF &curr
     return QPointF(start.x() + newDx, start.y() + newDy);
 }
 
+QRect SelectionTool::pixelRect() const {
+    return QRect(toPixelPos(m_startPos), toPixelPos(m_currentPos)).normalized();
+}
+
 void SelectionTool::mousePressEvent(const QPointF &canvasPos, QMouseEvent *event, CanvasWidget &) {
     if (event->button() != Qt::LeftButton && event->button() != Qt::RightButton) return;
     if (event->button() == Qt::RightButton && event->modifiers() == Qt::NoModifier) return;
@@ -62,8 +66,8 @@ void SelectionTool::mouseReleaseEvent(const QPointF &canvasPos, QMouseEvent *eve
     auto *doc = canvas.document();
     if (!doc) return;
 
-    QRect rect = QRect(toPixelPos(m_startPos), toPixelPos(m_currentPos)).normalized();
-    if (rect.width() < 2 && rect.height() < 2) {
+    const QRect rect = pixelRect();
+    if (isClick(rect)) {
         doc->selection().clear();
     } else {
         const SelectionMode mode = selectionModeFor(event->modifiers(), m_button);
@@ -77,6 +81,23 @@ void SelectionTool::mouseReleaseEvent(const QPointF &canvasPos, QMouseEvent *eve
 
 void SelectionTool::drawOverlay(QPainter &painter, const CanvasWidget &canvas) {
     if (!m_selecting) return;
+
+    // With the pixel grid on, preview exactly the pixels that will be selected
+    // instead of the raw cursor position.
+    if (canvas.pixelGridVisible()) {
+        const QRect rect = pixelRect();
+        const QRect area = rect.intersected(canvas.visibleDocumentRect());
+        if (isClick(rect) || area.isEmpty()) return;
+        // Rasterised like the final selection, but only over the visible part.
+        Selection preview(area.width(), area.height());
+        const QRect local = rect.translated(-area.topLeft());
+        if (m_shape == SelectionShape::Rectangle)
+            preview.selectRect(local);
+        else
+            preview.selectEllipse(local);
+        canvas.drawMarchingOutline(painter, preview.outline().translated(area.topLeft()));
+        return;
+    }
 
     QPointF wStart = canvas.canvasToWidget(m_startPos);
     QPointF wEnd = canvas.canvasToWidget(m_currentPos);

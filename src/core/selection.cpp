@@ -36,6 +36,14 @@ QRegion Selection::region() const {
     return reg;
 }
 
+QPainterPath Selection::outline() const {
+    // simplified() merges the per-scanline rectangles, so that only the true
+    // boundary is left to stroke (issue #15).
+    QPainterPath path;
+    path.addRegion(region());
+    return path.simplified();
+}
+
 QRect Selection::boundingRect() const {
     if (m_empty) return QRect();
     int minX = m_mask.width(), minY = m_mask.height(), maxX = 0, maxY = 0;

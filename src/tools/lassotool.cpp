@@ -5,6 +5,13 @@
 #include <QMouseEvent>
 #include <QPainterPath>
 
+QPainterPath LassoTool::closedPath() const {
+    QPainterPath path;
+    path.addPolygon(m_lasso);
+    path.closeSubpath();
+    return path;
+}
+
 void LassoTool::mousePressEvent(const QPointF &canvasPos, QMouseEvent *event, CanvasWidget &) {
     // Left draws freely; right only with a modifier (Alt+right = intersect,
     // Ctrl+right = invert). Bare right-click is left for the context menu.
@@ -33,10 +40,7 @@ void LassoTool::mouseReleaseEvent(const QPointF &canvasPos, QMouseEvent *event, 
 
         Document *doc = canvas.document();
         if (doc && m_lasso.size() > 2) {
-            QPainterPath path;
-            path.addPolygon(m_lasso);
-            path.closeSubpath();
-            doc->selection().selectPath(path, selectionModeFor(m_modifiers, m_button));
+            doc->selection().selectPath(closedPath(), selectionModeFor(m_modifiers, m_button));
             emit doc->selectionChanged();
         }
         m_lasso.clear();
@@ -47,7 +51,23 @@ void LassoTool::mouseReleaseEvent(const QPointF &canvasPos, QMouseEvent *event, 
 void LassoTool::drawOverlay(QPainter &painter, const CanvasWidget &canvas) {
     if (!m_selecting || m_lasso.size() < 2) return;
 
+    // With the pixel grid on, preview exactly the pixels that will be selected.
+    // The freehand trail stays as a faint guide, since a stroke that does not
+    // enclose anything yet has no pixels to outline.
+    const bool snap = canvas.pixelGridVisible();
+    if (snap) {
+        const QPainterPath path = closedPath();
+        const QRect area = path.boundingRect().toAlignedRect().intersected(canvas.visibleDocumentRect());
+        if (!area.isEmpty()) {
+            // Rasterised like the final selection, but only over the visible part.
+            Selection preview(area.width(), area.height());
+            preview.selectPath(path.translated(-area.topLeft()));
+            canvas.drawMarchingOutline(painter, preview.outline().translated(area.topLeft()));
+        }
+    }
+
     painter.save();
+    if (snap) painter.setOpacity(0.35);
     int rs = canvas.rulerSize();
     painter.translate(rs + canvas.pan().x(), rs + canvas.pan().y());
     painter.scale(canvas.zoom(), canvas.zoom());

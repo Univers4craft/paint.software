@@ -58,6 +58,12 @@ public:
     void updateCanvasRegion(const QRect &documentRect);
     void setShowGrid(bool show) { m_showGrid = show; update(); }
     bool showGrid() const { return m_showGrid; }
+    // The grid is only drawn once pixels are large enough to tell apart.
+    bool pixelGridVisible() const { return m_showGrid && m_zoom >= 4.0; }
+    // Document pixels currently in view, with a small margin.
+    QRect visibleDocumentRect() const;
+    // Strokes an outline given in document coordinates as marching ants.
+    void drawMarchingOutline(QPainter &painter, const QPainterPath &outline) const;
     void setShowRulers(bool show);
 
     // Measurement unit for the rulers and cursor position.
